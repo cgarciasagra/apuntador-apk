@@ -1,0 +1,8 @@
+.gradle/
+build/
+*.apk
+local.properties
+app/src/main/assets/modelo-es/
+*.keystore
+*.jks
+firma*

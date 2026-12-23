@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Punterox</title>
+<meta name="claude:search" content="Apuntador de oído para grabar Reels: dicta un guion frase por frase por el auricular y repite solo la frase actual al decir «va de nuevo». Editor de frases, pausas, contador de regrabaciones y pantalla negra para cámara. También: ear prompter, teleprompter de audio.">
+<style>
+:root{
+  --negro:#000; --panel:#0c1016; --borde:#2b3441; --texto:#dfe5ec; --tenue:#94a1b1;
+  --ambar:#f0a93b;   /* dictando */
+  --celeste:#6cc4e8; /* tu turno */
+  --coral:#ff7a66;   /* regrabación */
+  --hecho:#4f7d68;   /* completada */
+  --rotulo:"Bahnschrift","DIN Alternate","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark;background:var(--negro)}
+body{margin:0;background:var(--negro);color:var(--texto);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:104px}
+h1,h2{font-family:var(--rotulo);font-weight:600;line-height:1.15;margin:0}
+h1{font-size:1.65rem} h2{font-size:1.25rem}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:transparent;border:1px solid var(--borde);border-radius:6px;padding:.5rem .85rem;min-height:44px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--tenue)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--celeste);outline-offset:2px}
+.principal{background:var(--ambar);border-color:var(--ambar);color:#140c00;font-weight:650}
+.regrabar{border:2px solid var(--coral);color:var(--coral);font-weight:650}
+select,input[type=text],textarea{width:100%;background:var(--negro);border:1px solid var(--borde);border-radius:4px;padding:.6rem .7rem}
+select,input[type=text]{min-height:44px}
+input[type=range]{width:100%;accent-color:var(--ambar);height:28px;margin:0}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ambar);flex:none;margin:2px 0 0}
+.ayuda{color:var(--tenue);font-size:.875rem;margin:.3rem 0 0;max-width:62ch}
+.aviso{color:var(--coral)}
+[hidden]{display:none!important}
+
+header{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;padding:calc(1rem + env(safe-area-inset-top)) clamp(1rem,3vw,2.5rem) 1rem;border-bottom:1px solid var(--borde)}
+header h1{margin-right:auto}
+header .fila{display:flex;flex-wrap:wrap;gap:.5rem}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;max-width:1500px;margin:auto}
+.guion{padding:1.5rem clamp(1rem,3vw,2.5rem);min-width:0}
+.ajustes{padding:1.5rem;background:var(--panel);border-left:1px solid var(--borde)}
+.ajustes section+section{margin-top:1.6rem;padding-top:1.5rem;border-top:1px solid var(--borde)}
+.campo{margin-top:.9rem}
+.campo>label{display:flex;justify-content:space-between;gap:1rem;font-size:.95rem}
+.campo output{color:var(--ambar);font-variant-numeric:tabular-nums;white-space:nowrap}
+.check{display:flex;gap:.65rem;align-items:flex-start;margin-top:.9rem;cursor:pointer}
+.botones{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+#texto{min-height:170px;resize:vertical;margin-top:.7rem;line-height:1.55}
+.division{display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:end;margin-top:.8rem}
+.division .campo{margin:0}
+.cabeza-lista{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:baseline;margin-top:2rem}
+.cabeza-lista h2{margin-right:auto}
+
+/* Tira: cada frase es un tramo, ancho según sus palabras */
+.tira{display:flex;gap:2px;height:12px;margin:.8rem 0}
+.tira i{flex:1 1 0;min-width:1px;background:#2b3441}
+.tira i[data-e=dictando]{background:var(--ambar)}
+.tira i[data-e=turno]{background:var(--celeste)}
+.tira i[data-e=completada]{background:var(--hecho)}
+.tira i[data-e=regrabacion]{background:var(--coral)}
+
+#lista{list-style:none;margin:0;padding:0}
+#lista li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:.3rem .8rem;align-items:start;padding:.65rem .5rem .65rem 0;border-bottom:1px solid #1c232d;border-left:3px solid transparent}
+#lista li.actual{border-left-color:var(--ambar);background:var(--panel)}
+#lista .num{border:0;color:var(--tenue);font-variant-numeric:tabular-nums;padding:0;font-family:var(--rotulo);font-size:1.1rem}
+#lista .num:hover{color:var(--ambar)}
+#lista .frase{margin:.45rem 0 0;overflow-wrap:anywhere;font-size:1.06rem;line-height:1.4}
+#lista .meta{display:flex;flex-wrap:wrap;gap:.1rem .9rem;font-size:.85rem;color:var(--tenue);margin-top:.15rem}
+#lista [data-e=dictando]{color:var(--ambar)} #lista [data-e=turno]{color:var(--celeste)}
+#lista [data-e=completada]{color:#86b8a0} #lista [data-e=regrabacion]{color:var(--coral)}
+#lista .acc{display:flex;gap:.3rem}
+#lista .acc button{padding:.3rem .6rem;font-size:.875rem}
+#lista textarea{min-height:76px}
+.quitar{border:0;padding:0 .3rem;min-height:0;color:var(--ambar);text-decoration:underline;font-size:.85rem}
+.vacio{color:var(--tenue);padding:1.5rem 0}
+
+.barra{position:fixed;inset:auto 0 0 0;z-index:5;background:var(--negro);border-top:1px solid var(--borde);padding:.8rem clamp(1rem,3vw,2.5rem) calc(.8rem + env(safe-area-inset-bottom));display:flex;align-items:center;gap:1rem}
+.barra p{margin:0;margin-right:auto;font-variant-numeric:tabular-nums}
+.barra .principal{min-height:52px;padding-inline:1.6rem;font-size:1.1rem}
+
+/* Pantalla de cámara: negro puro y poca superficie encendida, para no reflejar en lentes */
+#camara{position:fixed;inset:0;z-index:10;background:#000;display:flex;flex-direction:column;padding:calc(.7rem + env(safe-area-inset-top)) clamp(.9rem,3vw,2.4rem) calc(.9rem + env(safe-area-inset-bottom))}
+#camara .arriba,#camara .centro,#camara .tira{opacity:var(--brillo,1)}
+.arriba{display:flex;flex-wrap:wrap;gap:.2rem 1.5rem;align-items:center;font-variant-numeric:tabular-nums}
+.arriba .prog{font-family:var(--rotulo);font-size:1.25rem}
+.arriba .resto{color:var(--tenue)} .arriba .mic{color:var(--tenue);margin-left:auto}
+.arriba .mic[data-on="1"]{color:var(--celeste)}
+.centro{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding-top:clamp(.5rem,4vh,3rem)}
+#estado{font-family:var(--rotulo);font-size:clamp(1.2rem,3vw,1.7rem);margin:0;color:var(--tenue)}
+#estado[data-e=dictando]{color:var(--ambar)} #estado[data-e=turno]{color:var(--celeste)} #estado[data-e=regrabacion]{color:var(--coral)}
+#frase{font-family:var(--rotulo);font-weight:600;line-height:1.14;margin:.25em 0 0;max-width:24ch;text-wrap:balance;overflow-wrap:anywhere;color:#f3e6cd;font-size:clamp(2rem,7vw,5.2rem)}
+#frase.larga{font-size:clamp(1.7rem,5.2vw,4rem);max-width:30ch}
+#frase.cuenta{font-size:min(44vh,60vw);line-height:.95;color:var(--ambar);font-variant-numeric:tabular-nums}
+#siguiente{color:#7f8b99;margin:1.2rem 0 0;font-size:clamp(1rem,2.2vw,1.4rem);max-width:50ch}
+.reloj{height:4px;background:#1c232d;margin-top:1.2rem;max-width:720px;overflow:hidden;flex:none}
+.reloj i{display:block;height:100%;background:var(--celeste);transform-origin:left;transform:scaleX(0)}
+.mandos{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:.6rem;max-width:860px;width:100%;margin:0 auto}
+.mandos button{min-height:56px}
+.mandos .principal{background:#000;color:var(--ambar)} /* solo contorno: un bloque encendido se refleja en los lentes */
+.mandos .regrabar{grid-column:1/-1;min-height:clamp(72px,14vh,124px);font-family:var(--rotulo);font-size:clamp(1.6rem,5vw,2.4rem);background:#150604}
+.mandos .regrabar:active{background:#3a120b}
+.pie{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;align-items:center;margin-top:.6rem}
+.pie button{border:0;color:var(--tenue);font-size:.9rem}
+kbd{font:inherit;font-size:.8em;opacity:.7;margin-left:.45em}
+@media (hover:none){kbd{display:none}}
+
+.solo-app{display:none}
+html.app .solo-app{display:block} html.app .solo-web{display:none!important}
+#prep{border:1px solid var(--borde);border-radius:8px;padding:1rem;margin-bottom:1.6rem}
+#prep ul{list-style:none;margin:.6rem 0 0;padding:0}
+#prep li{display:flex;gap:.8rem;align-items:center;justify-content:space-between;padding:.55rem 0;border-top:1px solid #1c232d}
+#prep li>div{min-width:0} #prep b{display:block;font-weight:600} #prep li.ok b{color:#86b8a0} #prep li.no b{color:var(--ambar)}
+#prep small{color:var(--tenue);font-size:.875rem;display:block}
+#prep ol{margin:.6rem 0 0;padding-left:1.3rem} #prep ol li{display:list-item;border:0;padding:.15rem 0}
+.guion[inert]>*:not(#prep){opacity:.45}
+
+#toast{position:fixed;z-index:20;left:50%;top:calc(1rem + env(safe-area-inset-top));transform:translateX(-50%);background:#1a222d;border:1px solid var(--tenue);border-radius:6px;padding:.65rem 1rem;width:max-content;max-width:min(92vw,560px);display:flex;gap:1rem;align-items:center}
+#toast button{border:0;color:var(--ambar);padding:0;min-height:32px;text-decoration:underline}
+@media (max-width:980px){main{grid-template-columns:minmax(0,1fr)}.ajustes{border-left:0;border-top:1px solid var(--borde);padding-inline:clamp(1rem,3vw,2.5rem)}}
+@media (max-width:620px){
+  .division{grid-template-columns:1fr}
+  #lista li{grid-template-columns:36px minmax(0,1fr)} #lista .acc{grid-column:2}
+  .barra p{font-size:.88rem} .barra .principal{padding-inline:1rem}
+}
+@media (max-height:480px){
+  .mandos{grid-template-columns:2.2fr 1fr 1.3fr 1fr}.mandos .regrabar{grid-column:auto;min-height:56px;font-size:1.3rem}
+  .pie{margin-top:.1rem} .reloj{margin-top:.6rem} #frase{font-size:clamp(1.5rem,5vw,2.6rem)}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Punterox</h1>
+  <div class="fila">
+    <button id="bImportar">Importar</button>
+    <button id="bJson">Exportar .json</button>
+    <button id="bTxt">Exportar .txt</button>
+    <input type="file" id="archivo" accept=".json,.txt,application/json,text/plain" hidden>
+  </div>
+</header>
+
+<main>
+  <div class="guion">
+    <section id="prep" class="solo-app"></section>
+    <h2><label for="texto">Guion</label></h2>
+    <textarea id="texto" spellcheck="true" placeholder="Pega aquí tu guion. Se divide solo en frases cortas."></textarea>
+    <p class="ayuda">Escribe <code>[pausa 2]</code> dentro del guion para sumar 2 segundos después de esa frase.</p>
+    <div class="division">
+      <div class="campo"><label for="maxPalabras">Máximo de palabras por frase <output data-de="maxPalabras"></output></label>
+        <input type="range" id="maxPalabras" data-cfg="maxPalabras" min="6" max="14" step="1"></div>
+      <button id="bDividir">Dividir en frases</button>
+    </div>
+
+    <div class="cabeza-lista"><h2>Frases</h2><button id="bReiniciar">Reiniciar estados y contadores</button></div>
+    <div class="tira" id="tira1" aria-hidden="true"></div>
+    <ol id="lista"></ol>
+    <p id="vacio" class="vacio">Todavía no hay frases. Pega un guion arriba para empezar.</p>
+  </div>
+
+  <aside class="ajustes" aria-label="Ajustes">
+    <section>
+      <h2>Voz</h2>
+      <div class="campo solo-web"><label for="motor">Motor</label>
+        <select id="motor" data-cfg="motor" aria-label="Motor"><option value="sistema">Voz del sistema (más natural)</option><option value="local">Voz local integrada (robótica, sin internet)</option></select></div>
+      <div class="campo" id="cVozS"><label for="voz">Voz del sistema</label><select id="voz"></select><p class="ayuda" id="ayVoz"></p></div>
+      <div class="campo solo-web"><label for="vozLocal">Voz local y de la pista</label>
+        <select id="vozLocal" data-cfg="vozLocal"><option value="es-la|">Latinoamérica, grave</option><option value="es-la|f2">Latinoamérica, aguda</option><option value="es|">España, grave</option><option value="es|f2">España, aguda</option></select></div>
+      <div class="campo"><label for="rate">Velocidad <output data-de="rate"></output></label><input type="range" id="rate" data-cfg="rate" min="0.6" max="1.8" step="0.05"></div>
+      <div class="campo"><label for="pitch">Tono <output data-de="pitch"></output></label><input type="range" id="pitch" data-cfg="pitch" min="0.5" max="1.5" step="0.05"></div>
+      <div class="campo"><label for="volume">Volumen <output data-de="volume"></output></label><input type="range" id="volume" data-cfg="volume" min="0.05" max="1" step="0.05"></div>
+      <div class="botones"><button id="bProbarVoz">Probar voz</button><button id="bInstalarVoz" class="solo-app">Voces de Android</button></div>
+    </section>
+
+    <section>
+      <h2>Ritmo</h2>
+      <div class="campo"><label for="pausa">Pausa entre frases <output data-de="pausa"></output></label><input type="range" id="pausa" data-cfg="pausa" min="0.5" max="10" step="0.1"></div>
+      <div class="campo solo-app"><label for="pausaRepetir">Espera después de «va de nuevo» <output data-de="pausaRepetir"></output></label><input type="range" id="pausaRepetir" data-cfg="pausaRepetir" min="0.3" max="6" step="0.1"></div>
+      <div class="botones solo-web"><button data-pausa="3">Normal 3,0 s</button><button data-pausa="0.6">Rápido 0,6 s</button></div>
+      <p class="ayuda solo-web">«Rápido» deja huecos de 0,6 s, por encima del umbral <code>--min-silence 0.45</code> de auto_cut_prompter.py. Sirve para hablar casi encima del dictado.</p>
+      <label class="check"><input type="checkbox" data-cfg="adaptar"><span>Alargar la pausa en frases largas, según lo que tardas en decirlas</span></label>
+      <label class="check"><input type="checkbox" data-cfg="cuenta"><span>Cuenta regresiva 3, 2, 1 al empezar</span></label>
+    </section>
+
+    <section>
+      <h2>Auricular Bluetooth</h2>
+      <label class="check"><input type="checkbox" data-cfg="despierto"><span>Mantener el auricular despierto con un ruido casi inaudible</span></label>
+      <div class="campo"><label for="previo">Tono suave antes de cada frase <output data-de="previo"></output></label><input type="range" id="previo" data-cfg="previo" min="0" max="1.5" step="0.1"></div>
+      <p class="ayuda">Súbelo si el auricular se come la primera sílaba.</p>
+      <p class="ayuda">Los botones del auricular suelen funcionar así: siguiente = va de nuevo, anterior = frase anterior, play = pausa.</p>
+    </section>
+
+    <section class="solo-web">
+      <h2>Comando de voz</h2>
+      <label class="check"><input type="checkbox" id="vozCmd" data-cfg="vozCmd"><span>Escuchar «va de nuevo» por el micrófono</span></label>
+      <p class="ayuda" id="ayMic"></p>
+      <div class="campo"><label for="antieco">Mientras el dictador habla</label>
+        <select id="antieco" data-cfg="antieco"><option value="suspender">Apagar el reconocimiento</option><option value="ignorar">Dejarlo abierto e ignorar lo que oiga</option></select>
+        <p class="ayuda">En ambos casos no responde hasta 1,5 s después de cada frase. En Android, la segunda opción reduce los pitidos del micrófono.</p></div>
+    </section>
+
+    <section class="solo-web">
+      <h2>Pista de audio</h2>
+      <p class="ayuda">Genera un .wav con todo el guion, las pausas y el tono previo, usando la voz local. Una pista suelta no puede repetir frases: para «va de nuevo», elige la voz local como motor.</p>
+      <div class="botones"><button id="bPista">Generar pista .wav</button></div>
+      <audio id="previa" controls hidden style="width:100%;margin-top:.8rem"></audio>
+    </section>
+
+    <section class="solo-web">
+      <h2>Pantalla de cámara</h2>
+      <div class="campo"><label for="brillo">Brillo del texto <output data-de="brillo"></output></label><input type="range" id="brillo" data-cfg="brillo" min="0.25" max="1" step="0.05"></div>
+      <label class="check"><input type="checkbox" id="ocultar" data-cfg="ocultar"><span>Ocultar el texto y dejar solo el progreso</span></label>
+    </section>
+    <section><p class="ayuda">Todo se guarda en este navegador. <span class="solo-web">La voz local usa meSpeak/eSpeak (licencia GPL).</span></p></section>
+  </aside>
+</main>
+
+<div class="barra"><p id="resumen"></p><button class="principal" id="bEmpezar"><span id="tEmpezar">Empezar dictado</span><kbd class="solo-web">Espacio</kbd></button></div>
+
+<div id="camara" hidden role="dialog" aria-label="Pantalla de cámara">
+  <div class="arriba"><span class="prog" id="progreso"></span><span class="resto" id="resto"></span><span class="mic" id="mic"></span></div>
+  <div class="tira" id="tira2" aria-hidden="true"></div>
+  <div class="centro">
+    <p id="estado" role="status"></p>
+    <p id="frase"></p>
+    <p id="siguiente"></p>
+    <div class="reloj"><i id="reloj"></i></div>
+  </div>
+  <div class="mandos">
+    <button class="regrabar" id="bR">Va de nuevo<kbd>R</kbd></button>
+    <button id="bPrev">Anterior<kbd>P</kbd></button>
+    <button id="bPlay" class="principal">Pausar</button>
+    <button id="bNext">Siguiente<kbd>N</kbd></button>
+  </div>
+  <div class="pie"><button id="bOcultar">Ocultar texto</button><button id="bCompleta">Pantalla completa</button><button id="bEditar">Volver al guion<kbd>Esc</kbd></button></div>
+</div>
+<div id="toast" role="alert" hidden></div>
+
+<script>
+"use strict";
+/* ============================================================
+   APUNTADOR DE OÍDO: un archivo, sin backend.
+   1 Estado  2 Segmentación  3 Audio y voces  4 Reproductor
+   5 Comando de voz  6 Interfaz  7 Importar/exportar  8 Atajos
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+const acotar = (n, a, b) => Math.min(b, Math.max(a, n));
+const esAndroid = /Android/i.test(navigator.userAgent);
+const GUARDA_ECO_MS = 1500;
+const esApp = !!window.Nativo; // dentro del APK el dictado lo hace un servicio nativo
+if (esApp) document.documentElement.classList.add("app");
+const enClaude = !!(window.claude && window.claude.use); // publicada como página de Claude: micrófono y descargas van por su API
+let ultimoError = "";
+const anotar = (donde, e) => { ultimoError = donde + ": " + (e && (e.message || e.error || e.code) || e); console.warn(ultimoError); };
+// En un celular con https, el comando de voz viene encendido y con pausa suficiente para oírlo
+const vozDeFabrica = esAndroid && location.protocol === "https:" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+/* ---------- 1. Estado y persistencia ---------- */
+const CLAVE = "apuntador-oido.v1";
+const PREDET = {
+  maxPalabras: 8, motor: "sistema", vozURI: "", vozLocal: "es-la|", rate: 1, pitch: 1, volume: 1,
+  pausa: vozDeFabrica ? 5 : 3, adaptar: false, cuenta: true, despierto: true, previo: 0.2,
+  vozCmd: vozDeFabrica, antieco: esAndroid ? "ignorar" : "suspender", brillo: 1, ocultar: false, pausaRepetir: 1, v: 1
+};
+const RANGOS = { maxPalabras: [6, 14], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], brillo: [.25, 1] };
+const OPCIONES = { motor: ["sistema", "local"], antieco: ["suspender", "ignorar"], vozLocal: ["es-la|", "es-la|f2", "es|", "es|f2"] };
+if (esApp) Object.assign(PREDET, { maxPalabras: 12, adaptar: true, cuenta: false, v: 2 });
+let cfg = { ...PREDET };
+let guion = "";
+let lineas = [];        // { text, retakesForCurrentLine, done, heard, extra }
+let currentIndex = 0;
+let tocado = false;     // hay ediciones a mano: no volver a dividir solo
+let editando = -1;
+
+const nuevaLinea = (text, extra = 0) => ({ text, retakesForCurrentLine: 0, done: false, heard: false, extra });
+
+function sanear(d) { // valida datos de localStorage o de un .json importado
+  const c = { ...PREDET }, src = d && typeof d.cfg === "object" && d.cfg || {};
+  for (const k in PREDET) {
+    if (typeof src[k] !== typeof PREDET[k]) continue;
+    if (RANGOS[k]) { if (Number.isFinite(src[k])) c[k] = acotar(src[k], ...RANGOS[k]); }
+    else if (!OPCIONES[k] || OPCIONES[k].includes(src[k])) c[k] = src[k];
+  }
+  c.maxPalabras = Math.round(c.maxPalabras);
+  const ls = (Array.isArray(d.lineas) ? d.lineas : []).filter(l => l && typeof l.text === "string" && l.text.trim()).map(l => ({
+    text: l.text.trim(), done: !!l.done, heard: !!l.heard,
+    retakesForCurrentLine: Math.max(0, Math.floor(+l.retakesForCurrentLine) || 0),
+    extra: acotar(+l.extra || 0, 0, 30)
+  }));
+  return { cfg: c, guion: typeof d.guion === "string" ? d.guion : "", lineas: ls, tocado: !!d.tocado,
+    currentIndex: acotar(Math.floor(+d.currentIndex) || 0, 0, Math.max(0, ls.length - 1)) };
+}
+const foto = () => JSON.parse(JSON.stringify({ app: "apuntador-oido", version: 1, cfg, guion, lineas, currentIndex, tocado }));
+function aplicar(d) { ({ cfg, guion, lineas, currentIndex, tocado } = sanear(d)); editando = -1; }
+let tGuardar = 0, avisoGuardado = false;
+function guardarYa() {
+  clearTimeout(tGuardar);
+  try { localStorage.setItem(CLAVE, JSON.stringify(foto())); }
+  catch (e) { if (!avisoGuardado) { avisoGuardado = true; toast("Este navegador no permite guardar. Exporta el .json para no perder el guion."); } }
+}
+function guardar() { clearTimeout(tGuardar); tGuardar = setTimeout(guardarYa, 250); }
+addEventListener("pagehide", guardarYa);
+
+/* ---------- 2. Segmentación ---------- */
+const contar = t => (t.match(/[\p{L}\p{N}][\p{L}\p{N}.,'’%-]*/gu) || []).length;
+const ABREV = /(?:^|\s)(?:sr|sra|srta|dr|dra|lic|ing|prof|av|ud|uds|etc|ej|p\.\s?ej|núm|nro|vs|aprox|tel|pág|ee|uu|[A-ZÁÉÍÓÚÑ])\.$/iu;
+const CONECTOR = /^(y|e|o|u|pero|porque|que|para|cuando|si|aunque|como|donde|mientras|sino|entonces|con|sin|por|en|desde|hasta|según|sobre)$/i;
+const COLGANTE = /^(el|la|los|las|un|una|unos|unas|de|del|al|a|en|con|por|para|sin|que|y|e|o|u|mi|tu|su|mis|tus|sus|no|se|me|te|le|lo|muy|más|es|son)$/i;
+
+function oraciones(par) {
+  const out = []; let ini = 0;
+  const re = /(?:[.!?…]+)["»”’)\]]*(?=\s|$)/gu; let m;
+  while ((m = re.exec(par))) {
+    const fin = m.index + m[0].length, trozo = par.slice(ini, fin);
+    if (m[0][0] === "." && m[0].length === 1 && ABREV.test(trozo) && fin < par.length) continue;
+    if (/^\s+\p{Ll}/u.test(par.slice(fin)) && /^[.…]/.test(m[0])) continue; // "bueno... entonces"
+    out.push(trozo.trim()); ini = fin;
+  }
+  const resto = par.slice(ini).trim(); if (resto) out.push(resto);
+  return out;
+}
+function partir(orac, max) { // busca los cortes más naturales sin superar el máximo
+  const toks = [];
+  for (const t of orac.split(/\s+/)) {
+    if (!t) continue;
+    if (!/[\p{L}\p{N}]/u.test(t) && toks.length) toks[toks.length - 1] += " " + t; else toks.push(t);
+  }
+  const n = toks.length;
+  if (n <= max) return [toks.join(" ")];
+  const ideal = n / Math.ceil(n / max), limpio = s => s.replace(/[^\p{L}]/gu, "");
+  const corte = i => {
+    if (i === n) return 0;
+    const a = toks[i - 1], b = toks[i];
+    if (/[,;:)\]»”—–]$/.test(a)) return 3;
+    if (/^[(¿¡«“—–]/.test(b)) return 4;
+    if (COLGANTE.test(limpio(a))) return 70;
+    if (CONECTOR.test(limpio(b))) return 9;
+    return 26;
+  };
+  const costo = Array(n + 1).fill(Infinity), de = Array(n + 1).fill(0); costo[0] = 0;
+  for (let i = 1; i <= n; i++) for (let j = Math.max(0, i - max); j < i; j++) {
+    const L = i - j, c = costo[j] + corte(i) + 6 + .6 * (L - ideal) ** 2 + (L < 3 ? 30 : 0);
+    if (c < costo[i]) { costo[i] = c; de[i] = j; }
+  }
+  const out = []; for (let i = n; i > 0; i = de[i]) out.unshift(toks.slice(de[i], i).join(" "));
+  return out;
+}
+function segmentar(texto, max) {
+  const out = [];
+  for (const par of texto.replace(/\r/g, "").split(/\n+/)) {
+    for (const trozo of par.split(/(\[pausa\s*[\d.,]*\s*s?\])/i)) {
+      const p = /^\[pausa\s*([\d.,]*)\s*s?\]$/i.exec(trozo);
+      if (p) { if (out.length) out[out.length - 1].extra = acotar(out[out.length - 1].extra + (parseFloat(p[1].replace(",", ".")) || 1), 0, 30); continue; }
+      const fs = [];
+      for (const o of oraciones(trozo.replace(/\s+/g, " ").trim())) for (const f of partir(o, max)) {
+        const a = fs.length - 1; // con límites amplios, une las frases muy cortas a su vecina para que no quede cortado
+        if (max >= 10 && a >= 0 && Math.min(contar(fs[a]), contar(f)) < 6 && contar(fs[a]) + contar(f) <= max) fs[a] += " " + f; else fs.push(f);
+      }
+      {
+        for (const f of fs) {
+          if (/[\p{L}\p{N}]/u.test(f)) out.push(nuevaLinea(f));
+          else if (out.length) out[out.length - 1].text += " " + f;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------- 3. Audio y voces ---------- */
+let ctx = null, ganancia = null;
+function audio() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  if (!ctx) { ctx = new AC(); ganancia = ctx.createGain(); ganancia.connect(ctx.destination); }
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  ganancia.gain.value = cfg.volume;
+  return ctx;
+}
+function tono(frec, seg, nivel) {
+  const c = audio(); if (!c || c.state === "closed") return;
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+  o.frequency.value = frec;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(nivel, t + .02);
+  g.gain.setValueAtTime(nivel, t + Math.max(.03, seg - .03)); g.gain.linearRampToValueAtTime(0, t + seg);
+  o.connect(g).connect(ganancia); o.start(t); o.stop(t + seg + .02);
+}
+function wav(pcm, sr) { // Int16Array mono a Blob WAV
+  const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  s(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(b, 44).set(pcm); return new Blob([b], { type: "audio/wav" });
+}
+const ruido = n => { const a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = Math.round((Math.random() - .5) * 24); return a; };
+
+/* Un <audio> en bucle evita que el Bluetooth se duerma y habilita los botones del auricular */
+let fondo = null;
+function despertar(si) {
+  if (si && cfg.despierto) {
+    if (!fondo) { fondo = new Audio(URL.createObjectURL(wav(ruido(80000), 8000))); fondo.loop = true; }
+    fondo.play().catch(() => {});
+  } else if (fondo) fondo.pause();
+}
+if ("mediaSession" in navigator) {
+  const h = { play: () => alternar(), pause: () => alternar(), nexttrack: () => vaDeNuevo("auricular"), previoustrack: () => mover(-1) };
+  for (const k in h) try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {}
+}
+
+const limpiarParaVoz = t => t.replace(/[\p{Extended_Pictographic}\u200d\ufe0f*#_~|<>\[\]]/gu, " ").replace(/\s+/g, " ").trim() || t;
+let calibre = 1; // corrige la estimación con lo que tarda de verdad la voz elegida
+const segDictado = l => (.35 + contar(l.text) / (2.7 * cfg.rate)) * calibre;
+const segRepetir = l => .6 + contar(l.text) / 2.4;
+const segPausa = l => (cfg.adaptar ? Math.max(cfg.pausa, segRepetir(l)) : cfg.pausa) + l.extra;
+
+/* 3a. Voz del sistema */
+const synth = esApp ? null : window.speechSynthesis || null;
+let voces = [], uViva = null; // uViva: referencia para que Chrome no recolecte la locución antes de "onend"
+function puntajeVoz(v) {
+  const l = v.lang.replace("_", "-").toLowerCase(); if (!l.startsWith("es")) return -1;
+  const pref = [(navigator.language || "").toLowerCase(), "es-ar", "es-419", "es-us", "es-mx", "es-es"], i = pref.indexOf(l);
+  return 100 - (i < 0 ? 9 : i) * 5 + (/natural|neural|google|premium|enhanced/i.test(v.name) ? 3 : 0) + (v.calidad || 0) / 100 - (v.calidad && !v.localService ? 1 : 0);
+}
+function cargarVoces() {
+  if (!synth && !esApp) { $("ayVoz").textContent = "Este navegador no tiene voces del sistema. Usa la voz local."; $("voz").disabled = true; return; }
+  voces = (esApp ? JSON.parse(Nativo.voces()).map((v, i) => ({ ...v, name: `${v.name}, voz ${i + 1}` })) : synth.getVoices().slice()).sort((a, b) => puntajeVoz(b) - puntajeVoz(a) || a.name.localeCompare(b.name));
+  const sel = $("voz"); sel.textContent = "";
+  const es = voces.filter(v => puntajeVoz(v) >= 0), otras = voces.filter(v => puntajeVoz(v) < 0);
+  for (const [t, g] of [["Español", es], ["Otros idiomas", otras]]) if (g.length) {
+    const og = document.createElement("optgroup"); og.label = t;
+    for (const v of g) og.append(new Option(`${v.name} (${v.lang})${v.localService ? "" : ", en línea"}`, v.voiceURI));
+    sel.append(og);
+  }
+  if (!voces.length) sel.append(new Option("Sin voces detectadas", ""));
+  const elegida = vozActual(); if (elegida) sel.value = elegida.voiceURI;
+  $("ayVoz").textContent = es.length ? "" : "No hay voces en español en este dispositivo. Instala una" + (esApp ? " con el botón de abajo." : " en el sistema o usa la voz local.");
+}
+const vozActual = () => voces.find(v => v.voiceURI === cfg.vozURI) || voces[0] || null;
+
+let vozNativa = null, nVoz = 0;
+function decirSistema(texto, vivo) {
+  if (esApp) return new Promise(res => { const v = vozActual(); vozNativa = { id: "v" + ++nVoz, res }; Nativo.hablar(vozNativa.id, limpiarParaVoz(texto), cfg.rate, cfg.pitch, cfg.volume, v ? v.voiceURI : ""); });
+  return new Promise(async res => {
+    if (!synth) return res("error");
+    if (synth.speaking || synth.pending) { synth.cancel(); await dormir(90); } // Chrome pierde un speak() pegado a cancel()
+    if (!vivo()) return res("cancelado");
+    const u = uViva = new SpeechSynthesisUtterance(limpiarParaVoz(texto)), v = vozActual();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "es-419";
+    u.rate = cfg.rate; u.pitch = cfg.pitch; u.volume = cfg.volume;
+    let listo = false, empezo = false;
+    const fin = r => { if (!listo) { listo = true; clearTimeout(g1); clearTimeout(g2); res(r); } };
+    u.onstart = () => { empezo = true; };
+    u.onend = () => fin("ok");
+    u.onerror = e => fin(/interrupted|canceled/.test(e.error) ? "cancelado" : "error");
+    // A veces Chrome no emite ningún evento: sin estos límites el dictado quedaría colgado
+    const g1 = setTimeout(() => { if (!empezo && !synth.speaking) fin("error"); }, voces.length ? 5000 : 2000);
+    const g2 = setTimeout(() => { fin(empezo ? "ok" : "error"); if (vivo()) synth.cancel(); }, 8000 + contar(texto) / cfg.rate * 1100);
+    synth.resume(); synth.speak(u);
+  });
+}
+
+/* 3b. Voz local: eSpeak comprimido al final del archivo, dentro de un worker */
+const CODIGO_WORKER = `
+;onmessage=e=>{const d=e.data;
+  try{
+    const b=Uint8Array.from(__sintetizar(d.t,{voice:d.voz,variant:d.variante||undefined,speed:d.vel,pitch:d.tono,rawdata:"array"}));
+    if(b.length<200)throw Error("audio vacío");
+    const p=new Int16Array(b.buffer.slice(44,44+((b.length-44)>>1<<1)));
+    postMessage({id:d.id,p,sr:new DataView(b.buffer).getUint32(24,true)},[p.buffer]);
+  }catch(x){postMessage({id:d.id,error:String(x)})}
+};`;
+let fuenteMotor = null, trabajador = null, usos = 0, sinWorker = false, nId = 0; const pend = new Map(), cache = new Map();
+const recibir = d => { const p = pend.get(d.id); pend.delete(d.id); if (p) { clearTimeout(p.t); d.error ? p.no(Error(d.error)) : p.ok(d); } };
+const fallarTodo = m => { for (const id of [...pend.keys()]) recibir({ id, error: m }); };
+const codigoMotor = () => fuenteMotor ||= (async () => {
+  const gz = $("motor-gz");
+  if (!gz) { const r = await fetch("motor.js"); if (!r.ok) throw Error("motor.js " + r.status); return r.text(); }
+  const bin = Uint8Array.from(atob(gz.textContent.trim()), c => c.charCodeAt(0));
+  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+})().catch(e => { fuenteMotor = null; throw e; });
+async function motorLocal() {
+  const src = await codigoMotor();
+  // eSpeak pierde su diccionario cerca de la llamada 90: se renueva cada 40
+  if (trabajador && usos >= 40 && !pend.size) { trabajador.terminate(); trabajador = null; }
+  if (trabajador) return;
+  usos = 0;
+  if (!sinWorker) try {
+    const w = trabajador = new Worker(URL.createObjectURL(new Blob([src, CODIGO_WORKER], { type: "text/javascript" })));
+    w.onmessage = e => recibir(e.data);
+    w.onerror = e => { e.preventDefault(); sinWorker = true; w.terminate(); if (trabajador === w) trabajador = null; fallarTodo("worker " + (e.message || "bloqueado")); };
+    return;
+  } catch (e) { sinWorker = true; }
+  // Visores que no permiten workers: el motor corre en la propia página
+  const ej = () => { const t = document.createElement("script"); t.textContent = src; document.head.append(t); t.remove(); if (!window.__sintetizar) throw Error("motor bloqueado"); };
+  ej();
+  trabajador = { terminate() {}, postMessage: d => setTimeout(() => {
+    try {
+      const b = Uint8Array.from(window.__sintetizar(d.t, { voice: d.voz, variant: d.variante || undefined, speed: d.vel, pitch: d.tono, rawdata: "array" }));
+      if (b.length < 200) throw Error("audio vacío");
+      recibir({ id: d.id, p: new Int16Array(b.buffer.slice(44, 44 + ((b.length - 44) >> 1 << 1))), sr: new DataView(b.buffer).getUint32(24, true) });
+    } catch (x) { recibir({ id: d.id, error: String(x) }); }
+  }) };
+}
+async function pedir(m) {
+  for (let intento = 0; ; intento++) {
+    await motorLocal(); usos++;
+    try {
+      return await new Promise((ok, no) => {
+        const id = ++nId, t = setTimeout(() => { sinWorker = true; if (trabajador) trabajador.terminate(); trabajador = null; fallarTodo("sin respuesta"); }, 12000);
+        pend.set(id, { ok, no, t }); trabajador.postMessage({ ...m, id });
+      });
+    } catch (e) { if (intento) throw e; }
+  }
+}
+async function sintetizar(texto) { // devuelve { p: Int16Array, sr }
+  const [voz, variante] = cfg.vozLocal.split("|"), m = { t: limpiarParaVoz(texto), voz, variante, vel: Math.round(165 * cfg.rate), tono: acotar(Math.round(50 * cfg.pitch), 0, 99) };
+  const k = JSON.stringify(m); if (cache.has(k)) return cache.get(k);
+  const { p, sr } = await pedir(m);
+  let a = 0, b = p.length; while (a < b && Math.abs(p[a]) < 120) a++; while (b > a && Math.abs(p[b - 1]) < 120) b--;
+  const r = { p: p.slice(Math.max(0, a - sr * .02), Math.min(p.length, b + sr * .06)), sr };
+  if (cache.size > 60) cache.delete(cache.keys().next().value);
+  cache.set(k, r); return r;
+}
+let fuente = null, altavoz = null;
+async function decirLocal(texto, vivo) {
+  let a; try { a = await sintetizar(texto); } catch (e) { anotar("motor", e); return "error"; }
+  if (!vivo()) return "cancelado";
+  const dur = a.p.length / a.sr * 1000, c = audio();
+  if (c && c.state !== "running") { await Promise.race([c.resume().catch(() => {}), dormir(700)]); if (!vivo()) return "cancelado"; }
+  if (c && c.state === "running") {
+    const buf = c.createBuffer(1, a.p.length, a.sr), ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = a.p[i] / 32768;
+    return new Promise(res => {
+      const f = fuente = c.createBufferSource(); f.buffer = buf; f.connect(ganancia);
+      const g = setTimeout(() => res("ok"), dur + 3000);
+      f.onended = () => { clearTimeout(g); res("ok"); }; f.start();
+    });
+  }
+  // Web Audio detenido por el visor: segunda vía, un <audio> común
+  const url = URL.createObjectURL(wav(a.p, a.sr)), au = altavoz = new Audio(url); au.volume = cfg.volume;
+  return new Promise(res => {
+    const fin = r => { clearTimeout(g); URL.revokeObjectURL(url); res(r); }, g = setTimeout(() => { anotar("audio", c ? "Web Audio " + c.state : "sin Web Audio"); fin(au.currentTime > 0 ? "ok" : "error"); }, dur + 4000);
+    au.onended = () => fin("ok"); au.onerror = () => { anotar("audio", au.error); fin("error"); };
+    au.play().catch(e => { if (vivo()) anotar("audio", e); fin("error"); });
+  });
+}
+function callar() {
+  if (esApp) Nativo.callar();
+  if (synth) synth.cancel();
+  if (altavoz) { altavoz.pause(); altavoz = null; }
+  if (fuente) { try { fuente.stop(); } catch (e) {} fuente = null; }
+}
+async function decir(t, vivo) {
+  if (esApp) return decirSistema(t, vivo);
+  if (cfg.motor === "local") return decirLocal(t, vivo);
+  const r = await decirSistema(t, vivo);
+  if (r !== "error" || !vivo()) return r;
+  // Sin voz del sistema (visores de archivos, WebView, voz sin instalar): seguir con la integrada
+  if (synth) synth.cancel();
+  const r2 = await decirLocal(t, vivo);
+  if (r2 === "ok") { cfg.motor = "local"; calibre = 1; pintarAjustes(); guardar(); toast("La voz del sistema no respondió aquí. Sigo con la voz integrada."); }
+  return r2;
+}
+
+/* ---------- 4. Reproductor, estrictamente frase por frase ----------
+   fase: detenido | cuenta | dictando | turno | regrabar | pausado | terminado
+   Cada arranque toma un número de turno nuevo; todo lo asíncrono del turno
+   anterior comprueba "vivo()" y se descarta, así nunca hay dos dictados a la vez. */
+let fase = "detenido", turnoId = 0;
+const enMarcha = () => ["cuenta", "dictando", "turno", "regrabar"].includes(fase);
+function ponerFase(f) {
+  fase = f;
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.playbackState = enMarcha() ? "playing" : "paused";
+    if (window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: `Frase ${currentIndex + 1} de ${lineas.length}`, artist: "Apuntador de oído" });
+  }
+  pintarCamara(); pintarTira(); oido.sincronizar(); guardar();
+}
+async function esperar(seg, vivo) { // devuelve al terminar o en cuanto se cancela
+  const fin = performance.now() + seg * 1000;
+  while (vivo() && performance.now() < fin) await dormir(Math.min(100, Math.max(1, fin - performance.now())));
+}
+function reloj(seg) {
+  const r = $("reloj"); r.getAnimations().forEach(a => a.cancel());
+  if (seg) r.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: seg * 1000 });
+}
+async function dictar({ cuenta = false, regrabar = false } = {}) {
+  const id = ++turnoId, vivo = () => id === turnoId;
+  callar(); reloj(0); audio(); despertar(true); mantenerPantalla();
+  if (cfg.motor === "local") codigoMotor().catch(() => {});
+
+  if (cuenta) {
+    oido.bloquear(); ponerFase("cuenta");
+    for (let n = 3; n > 0; n--) {
+      $("frase").textContent = n; tono(n === 1 ? 880 : 660, .12, .12);
+      await esperar(1, vivo); if (!vivo()) return;
+    }
+  }
+  if (regrabar) {
+    oido.liberar(); ponerFase("regrabar"); reloj(cfg.pausa);
+    await esperar(cfg.pausa, vivo); if (!vivo()) return;
+  }
+  while (vivo()) {
+    const l = lineas[currentIndex];
+    oido.bloquear(); ponerFase("dictando"); reloj(0);
+    if (cfg.motor === "local") sintetizar(l.text).catch(() => {});
+    if (cfg.previo > 0) { tono(330, cfg.previo, .025); await esperar(cfg.previo, vivo); if (!vivo()) return; }
+    const t0 = performance.now(), r = await decir(l.text, vivo);
+    if (!vivo()) return;
+    oido.liberar();
+    if (r !== "ok") { pausar(); toast(`No se pudo reproducir la voz. Detalle: ${ultimoError || "sin datos"}. Chrome ${(/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || "?"}, ${location.protocol}`, "Cerrar", () => {}, 60000); return; }
+    calibre = acotar(calibre * (.7 + .3 * ((performance.now() - t0) / 1000) / segDictado(l)), .4, 2.5);
+    l.heard = true;
+
+    const p = segPausa(l); ponerFase("turno"); reloj(p);
+    if (cfg.motor === "local" && lineas[currentIndex + 1]) sintetizar(lineas[currentIndex + 1].text).catch(() => {});
+    await esperar(p, vivo);
+    // Si el micrófono oye que sigues hablando, espera: quizá estés diciendo "va de nuevo"
+    const tope = performance.now() + 6000;
+    while (vivo() && oido.vozReciente() && performance.now() < tope) await dormir(80);
+    if (!vivo()) return;
+
+    l.done = true;
+    if (currentIndex >= lineas.length - 1) { ponerFase("terminado"); return; }
+    currentIndex++;
+  }
+}
+
+/* REGLA CRÍTICA. "Va de nuevo": no retrocede, no avanza; repite currentIndex tras la pausa */
+function vaDeNuevo(origen) {
+  if (!["dictando", "turno", "pausado", "terminado"].includes(fase)) return false; // en "regrabar" ya está pedida
+  const l = lineas[currentIndex]; if (!l) return false;
+  l.retakesForCurrentLine++; l.done = false;
+  dictar({ regrabar: true });
+  return true;
+}
+function pausar() { turnoId++; callar(); reloj(0); oido.liberar(); ponerFase("pausado"); }
+function alternar() {
+  if (!lineas.length) { toast("Pega un guion antes de empezar."); return; }
+  if (esApp) return activarPunterox();
+  if (enMarcha()) return pausar();
+  abrirCamara();
+  if (oido.nube && cfg.vozCmd && !oido.activo) { // el permiso debe pedirse dentro del toque; se dicta al responder
+    audio(); if (oido.pidiendo) return; oido.pidiendo = true; $("estado").textContent = "Permite el micrófono para empezar";
+    oido.arrancarNube().finally(() => { oido.pidiendo = false; if (!$("camara").hidden && !enMarcha()) arrancarDictado(); });
+    return;
+  }
+  arrancarDictado();
+}
+function arrancarDictado() {
+  if (fase === "pausado") return dictar(); // retoma dictando otra vez la frase actual
+  if (fase === "terminado" || (currentIndex === lineas.length - 1 && lineas[currentIndex].done)) {
+    currentIndex = 0; for (const l of lineas) l.done = l.heard = false;
+  }
+  dictar({ cuenta: cfg.cuenta });
+}
+function mover(d) {
+  if (!lineas.length) return;
+  const j = currentIndex + d;
+  if (d > 0 && lineas[currentIndex].heard) lineas[currentIndex].done = true;
+  if (j >= lineas.length) { if (enMarcha()) { turnoId++; callar(); reloj(0); oido.liberar(); ponerFase("terminado"); } return; }
+  if (j < 0) { if (enMarcha() && fase !== "cuenta") dictar(); return; }
+  currentIndex = j; if (d < 0) lineas[j].done = false;
+  if (fase === "cuenta") { pintarTira(); guardar(); }
+  else if (enMarcha()) dictar();
+  else { if (fase === "terminado") fase = "pausado"; ponerFase(fase); pintarLista(); }
+}
+function detener() {
+  turnoId++; callar(); reloj(0); oido.liberar(); ponerFase("detenido"); despertar(false);
+  if (oido.nube && (oido.activo || oido.pidiendo)) oido.nube.stop().catch(() => {});
+  if (bloqueoPantalla) { bloqueoPantalla.release().catch(() => {}); bloqueoPantalla = null; }
+}
+let bloqueoPantalla = null;
+async function mantenerPantalla() {
+  if (!("wakeLock" in navigator) || (bloqueoPantalla && !bloqueoPantalla.released)) return;
+  try { bloqueoPantalla = await navigator.wakeLock.request("screen"); if (fase === "detenido") bloqueoPantalla.release(); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && enMarcha()) mantenerPantalla(); });
+
+/* ---------- 5. Comando de voz con anti-eco ---------- */
+const normalizar = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const ORDEN_AL_FINAL = /(?:^| )(?:va|vas|ba) de ?nuevo$/, ORDEN = /(?:^| )(?:va|vas|ba) de ?nuevo(?: |$)/;
+const ordenes = t => (normalizar(t).match(/(?:^| )(?:va|vas|ba) de ?nuevo(?= |$)/g) || []).length;
+const Rec = enClaude || esApp ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const oido = {
+  rec: null, activo: false, hablando: false, hasta: 0, ultimaVoz: -1e9, base: new Map(), nube: null, pidiendo: false, cola: { t: -1e9, texto: "" }, tOrden: 0, tSync: 0, reintento: 0,
+  bloqueado() { return this.hablando || performance.now() < this.hasta; },
+  bloquear() { this.hablando = true; clearTimeout(this.tOrden); this.ultimaVoz = -1e9; this.sincronizar(); },
+  liberar() { // empieza a contar la guarda de 1,5 s
+    if (this.hablando) { this.hablando = false; this.hasta = performance.now() + GUARDA_ECO_MS; }
+    clearTimeout(this.tSync); this.tSync = setTimeout(() => this.sincronizar(), Math.max(0, this.hasta - performance.now()) + 10);
+  },
+  vozReciente() { return this.activo && !this.bloqueado() && performance.now() - this.ultimaVoz < 900; },
+  debe() {
+    if (!cfg.vozCmd || !Rec || fase === "detenido") return false;
+    return cfg.antieco === "ignorar" || !this.bloqueado();
+  },
+  sincronizar() {
+    const debe = this.debe();
+    if (debe && !this.activo && performance.now() >= this.reintento) this.arrancar();
+    else if (!debe && this.activo && this.rec) { try { this.rec.abort(); } catch (e) {} }
+    pintarMic();
+  },
+  arrancar() {
+    if (!this.rec) this.crear();
+    try { this.rec.start(); this.activo = true; this.base.clear(); } catch (e) {}
+  },
+  /* Micrófono de la página publicada en Claude: una sola sesión abierta, solo texto */
+  conectarNube(d) {
+    this.nube = d;
+    const oir = (texto, final) => {
+      const ahora = performance.now();
+      if (this.bloqueado()) { this.base.set("n", final ? 0 : ordenes(texto)); this.cola.texto = ""; return; }
+      const junto = (ahora - this.cola.t < 2500 ? this.cola.texto + " " : "") + texto;
+      if (texto.trim()) this.ultimaVoz = ahora;
+      if (ordenes(junto) > (this.base.get("n") || 0)) this.procesar(junto, final); else if (texto.trim()) clearTimeout(this.tOrden);
+      if (final) { this.base.set("n", 0); this.cola = ["turno", "pausado", "terminado"].includes(fase) ? { t: ahora, texto } : { t: -1e9, texto: "" }; }
+    };
+    d.onPartial(e => oir(e.text, false)); d.onFinal(e => oir(e.text, true));
+    d.onState(e => {
+      this.activo = e.state === "listening";
+      if (e.state === "idle" && fase !== "detenido" && !["stopped", "dismissed"].includes(e.reason)) {
+        if (e.reason === "not_granted" || e.reason === "unavailable") { cfg.vozCmd = false; pintarAjustes(); guardar(); toast("El micrófono no está permitido aquí. Usa el botón, o permite el micrófono en Chrome y vuelve a activar el comando de voz."); }
+        else toast("El micrófono se apagó. Toca Pausar y Continuar para encenderlo.");
+      }
+      pintarMic();
+    });
+  },
+  arrancarNube() { return this.nube.start({ language: "es" }).catch(e => { if (e && e.code === "dismissed") toast("Sin micrófono por ahora: usa el botón «Va de nuevo»."); else anotar("micrófono", e); }); },
+  crear() {
+    const r = this.rec = new Rec();
+    r.lang = /^es/i.test(navigator.language) ? navigator.language : "es-AR";
+    r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onspeechstart = () => { if (!this.bloqueado()) this.ultimaVoz = performance.now(); };
+    r.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        // Durante el dictado o la guarda solo se anota cuántas órdenes había: después cuenta únicamente una nueva.
+        // Así vale "…me equivoqué, va de nuevo" aunque hayas empezado a hablar enseguida
+        const t = e.results[i][0].transcript;
+        if (this.bloqueado()) this.base.set(i, ordenes(t));
+        else if (ordenes(t) > (this.base.get(i) || 0)) this.procesar(t, e.results[i].isFinal);
+        else { this.ultimaVoz = performance.now(); clearTimeout(this.tOrden); }
+      }
+    };
+    r.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
+        cfg.vozCmd = false; pintarAjustes(); guardar();
+        toast(e.error === "audio-capture" ? "No se encontró un micrófono. El comando de voz quedó apagado; usa R o el botón." : "El navegador bloqueó el micrófono. Permítelo en el candado de la barra de direcciones y vuelve a activar el comando de voz.");
+      } else if (e.error === "network") { this.reintento = performance.now() + 5000; toast("El reconocimiento de voz necesita internet. Mientras tanto usa R o el botón."); }
+    };
+    r.onend = () => {
+      this.activo = false; this.base.clear(); pintarMic();
+      setTimeout(() => this.sincronizar(), Math.max(250, this.reintento - performance.now()));
+    };
+  },
+  procesar(texto, final) {
+    if (this.bloqueado() || !["turno", "pausado", "terminado"].includes(fase)) return;
+    this.ultimaVoz = performance.now(); clearTimeout(this.tOrden);
+    if (!ORDEN_AL_FINAL.test(normalizar(texto))) return;
+    if (ORDEN.test(normalizar(lineas[currentIndex].text))) { toast("Esta frase del guion contiene «va de nuevo»: aquí usa R o el botón."); return; }
+    const turno = turnoId, disparar = () => { this.cola.texto = ""; if (turno === turnoId && !this.bloqueado() && vaDeNuevo("voz") && this.rec) { try { this.rec.abort(); } catch (e) {} } };
+    // Un resultado provisional debe quedarse quieto 350 ms: así "va de nuevo el tema…" no dispara
+    if (final) disparar(); else this.tOrden = setTimeout(disparar, 350);
+  }
+};
+
+/* ---------- 6. Interfaz ---------- */
+let tToast = 0;
+function toast(msg, accion, alHacer, ms) {
+  const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(tToast);
+  if (accion) { const b = document.createElement("button"); b.textContent = accion; b.onclick = () => { t.hidden = true; alHacer(); }; t.append(b); }
+  tToast = setTimeout(() => t.hidden = true, ms || (accion ? 8000 : 5000));
+}
+function conDeshacer(msg, hacer) { const antes = foto(); hacer(); pintarTodo(); guardar(); toast(msg, "Deshacer", () => { const c = cfg; aplicar(antes); cfg = c; pintarTodo(); guardar(); }); }
+
+function estadoDe(i) { // [clave, texto]
+  const l = lineas[i];
+  if (i === currentIndex) {
+    if (fase === "dictando") return ["dictando", l.retakesForCurrentLine ? "Dictando otra vez" : "Dictando"];
+    if (fase === "turno") return ["turno", "Tu turno"];
+    if (fase === "regrabar") return ["regrabacion", "Con regrabación"];
+  }
+  if (l.retakesForCurrentLine) return ["regrabacion", l.done ? "Completada, con regrabación" : "Con regrabación"];
+  return l.done ? ["completada", "Completada"] : ["pendiente", "Pendiente"];
+}
+const hhmm = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+const restante = i => lineas.slice(i).reduce((s, l) => s + cfg.previo + segDictado(l) + segPausa(l), 0);
+const elem = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
+
+function pintarTira() {
+  for (const id of ["tira1", "tira2"]) {
+    const t = $(id);
+    while (t.children.length > lineas.length) t.lastChild.remove();
+    while (t.children.length < lineas.length) t.append(document.createElement("i"));
+    lineas.forEach((l, i) => { t.children[i].style.flexGrow = Math.max(1, contar(l.text)); t.children[i].dataset.e = estadoDe(i)[0]; });
+  }
+}
+function pintarLista() {
+  const ol = $("lista"); ol.textContent = "";
+  lineas.forEach((l, i) => {
+    const [clave, txt] = estadoDe(i), li = elem("li", { className: i === currentIndex ? "actual" : "" });
+    const num = elem("button", { className: "num", textContent: i + 1, title: "Empezar desde esta frase", ariaLabel: `Empezar desde la frase ${i + 1}` });
+    num.onclick = () => { if (nativo.activo) return toast("Apaga Punterox para elegir otra frase."); currentIndex = i; l.done = false; fase = "detenido"; pintarLista(); pintarTira(); pintarResumen(); guardar(); };
+    const cuerpo = elem("div"), acc = elem("div", { className: "acc" });
+    if (editando === i) {
+      const ta = elem("textarea", { value: l.text, ariaLabel: `Texto de la frase ${i + 1}` });
+      const ok = () => { const v = ta.value.replace(/\s+/g, " ").trim(); editando = -1; if (v && v !== l.text) { l.text = v; l.done = false; tocado = true; guardar(); } pintarTodo(); };
+      ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ok(); } if (e.key === "Escape") { e.stopPropagation(); editando = -1; pintarLista(); } };
+      cuerpo.append(ta); acc.append(elem("button", { textContent: "Guardar", onclick: ok }), elem("button", { textContent: "Cancelar", onclick: () => { editando = -1; pintarLista(); } }));
+      setTimeout(() => ta.focus());
+    } else {
+      const meta = elem("div", { className: "meta" }), est = elem("span", { textContent: txt }); est.dataset.e = clave;
+      const n = contar(l.text);
+      meta.append(est, elem("span", { textContent: `${n} ${n === 1 ? "palabra" : "palabras"}` }));
+      if (l.retakesForCurrentLine) { const r = elem("span", { textContent: `Regrabaciones: ${l.retakesForCurrentLine}` }); r.dataset.e = "regrabacion"; meta.append(r); }
+      if (l.extra) meta.append(elem("button", { className: "quitar", textContent: `+${String(l.extra).replace(".", ",")} s de pausa, quitar`, onclick: () => { l.extra = 0; tocado = true; guardar(); pintarTodo(); } }));
+      cuerpo.append(elem("p", { className: "frase", textContent: l.text }), meta);
+      acc.append(
+        elem("button", { disabled: nativo.activo, textContent: "Editar", onclick: () => { editando = i; pintarLista(); } }),
+        elem("button", { disabled: nativo.activo, textContent: "+1 s", title: "Sumar 1 s de pausa después de esta frase", onclick: () => { l.extra = Math.min(30, l.extra + 1); tocado = true; guardar(); pintarTodo(); } }),
+        elem("button", { disabled: nativo.activo, textContent: "Borrar", onclick: () => conDeshacer("Frase borrada.", () => { lineas.splice(i, 1); tocado = true; if (i < currentIndex) currentIndex--; currentIndex = acotar(currentIndex, 0, Math.max(0, lineas.length - 1)); }) }));
+    }
+    li.append(num, cuerpo, acc); ol.append(li);
+  });
+  $("vacio").hidden = !!lineas.length;
+}
+function pintarResumen() {
+  const n = lineas.length;
+  $("resumen").textContent = n ? `Frase ${currentIndex + 1} de ${n}. Quedan unos ${hhmm(restante(currentIndex))}` : "Sin frases";
+  $("bEmpezar").disabled = !n; if (esApp) $("tEmpezar").textContent = nativo.activo ? "Apagar Punterox" : "Activar Punterox"; $("bPista").disabled = !n; $("bTxt").disabled = !n; $("bReiniciar").disabled = !n;
+}
+function pintarMic() {
+  const on = oido.activo && !oido.bloqueado() && ["turno", "pausado", "terminado"].includes(fase);
+  $("mic").dataset.on = on ? 1 : 0;
+  $("mic").textContent = !cfg.vozCmd ? "" : on ? "Micrófono: te escucho" : "Micrófono: en espera";
+}
+function pintarCamara() {
+  const l = lineas[currentIndex]; if (!l) return;
+  $("progreso").textContent = `Frase ${currentIndex + 1} de ${lineas.length}`;
+  $("resto").textContent = fase === "terminado" ? "" : `Quedan unos ${hhmm(restante(currentIndex))}`;
+  const n = l.retakesForCurrentLine, reg = n ? `, regrabación ${n}` : "";
+  const T = { detenido: ["", ""], cuenta: ["dictando", "Prepárate"], dictando: ["dictando", "Escucha" + reg], turno: ["turno", "Tu turno" + reg],
+    regrabar: ["regrabacion", `Va de nuevo, regrabación ${n}`], pausado: ["", "En pausa" + reg], terminado: ["completada", "Guion terminado" + reg] }[fase];
+  $("estado").dataset.e = T[0]; $("estado").textContent = T[1];
+  const f = $("frase"), cuenta = fase === "cuenta";
+  f.className = cuenta ? "cuenta" : l.text.length > 62 ? "larga" : "";
+  if (!cuenta) f.textContent = l.text;
+  f.hidden = cfg.ocultar && !cuenta;
+  const s = lineas[currentIndex + 1];
+  $("siguiente").hidden = cfg.ocultar || cuenta; $("siguiente").textContent = s ? "Después: " + s.text : "Es la última frase.";
+  $("bPlay").textContent = enMarcha() ? "Pausar" : fase === "terminado" ? "Repetir todo" : "Continuar";
+  $("bR").disabled = fase === "cuenta" || fase === "detenido";
+  $("bOcultar").textContent = cfg.ocultar ? "Mostrar texto" : "Ocultar texto";
+  $("camara").style.setProperty("--brillo", cfg.brillo);
+  pintarMic();
+}
+const FORMATO = { maxPalabras: v => v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
+function pintarAjustes() {
+  for (const e of document.querySelectorAll("[data-cfg]")) { const v = cfg[e.dataset.cfg]; if (e.type === "checkbox") e.checked = v; else e.value = v; }
+  for (const o of document.querySelectorAll("[data-de]")) o.textContent = FORMATO[o.dataset.de](cfg[o.dataset.de]);
+  $("cVozS").hidden = cfg.motor === "local";
+  const ay = $("ayMic"), ventana = cfg.pausa - GUARDA_ECO_MS / 1000; ay.classList.remove("aviso");
+  if (oido.nube) { $("vozCmd").disabled = false; $("antieco").closest(".campo").hidden = true; ay.textContent = "Dilo al final, después de equivocarte. El audio lo convierte en texto el servicio de voz de Claude."; if (cfg.vozCmd && ventana < 1.5) { ay.classList.add("aviso"); ay.textContent = "Esta pausa es corta para oírte. Súbela a 5 s."; } }
+  else if (!Rec) { ay.textContent = "Este navegador no reconoce voz. Usa Chrome, o la tecla R y el botón."; $("vozCmd").disabled = true; $("vozCmd").checked = false; }
+  else if (esAndroid && !window.isSecureContext || location.protocol === "content:") { ay.classList.add("aviso"); ay.textContent = "Abriste la app como archivo: aquí el micrófono puede no funcionar. Para usar «va de nuevo» por voz, ábrela en Chrome desde una dirección https."; }
+  else if (cfg.vozCmd && ventana < 1.5) { ay.classList.add("aviso"); ay.textContent = `Con esta pausa quedan ${Math.max(0, ventana).toFixed(1).replace(".", ",")} s para oírte entre frases. Sube la pausa a 3 s o más, o usa R.`; }
+  else ay.textContent = "Dilo al final, después de equivocarte. En Chrome el audio del micrófono suele procesarse en servidores de Google.";
+}
+/* Punterox: esta pantalla prepara; el servicio nativo dicta y escucha */
+let nativo = { activo: false };
+function activarPunterox() {
+  leerNativo();
+  if (nativo.activo) return Nativo.apagar();
+  const falta = !nativo.mic ? "el micrófono" : !nativo.accesible ? (nativo.completo ? "el servicio de accesibilidad" : "mostrar sobre otras apps") : !nativo.voces ? "la voz en español" : "";
+  if (falta) { $("prep").scrollIntoView({ block: "start" }); toast(`Falta activar ${falta}.`); return; }
+  const v = vozActual(); guardarYa();
+  Nativo.armar(JSON.stringify({ lineas, currentIndex, cfg: { ...cfg, vozURI: v ? v.voiceURI : "" } }));
+  toast(nativo.completo ? "Punterox está activo. Abre tu cámara, empieza a grabar y di «Punterox, comenzar»." : "Punterox está activo. Abre tu cámara, empieza a grabar y toca «Comenzar» en la burbuja.", "Abrir cámara", () => Nativo.abrirCamara(), 15000);
+}
+function leerNativo() {
+  nativo = JSON.parse(Nativo.estado()); const p = nativo.progreso;
+  if (p.retakes.length === lineas.length && (nativo.activo || leerNativo.activo)) {
+    lineas.forEach((l, i) => { l.retakesForCurrentLine = p.retakes[i]; l.done = p.done[i]; }); currentIndex = p.currentIndex;
+    fase = { DICTANDO: "dictando", TURNO: "turno", REGRABAR: "regrabar" }[p.fase] || "detenido";
+    pintarLista(); pintarTira(); guardar();
+  }
+  leerNativo.activo = nativo.activo;
+}
+function pintarPreparacion() {
+  if (!esApp) return;
+  leerNativo(); if (nativo.voces !== voces.length) cargarVoces();
+  const p = $("prep"); p.textContent = "";
+  document.querySelector(".guion").inert = false; $("texto").disabled = $("bDividir").disabled = $("bReiniciar").disabled = nativo.activo;
+  const boton = (t, f) => elem("button", { textContent: t, onclick: f });
+  if (nativo.activo) {
+    p.append(elem("h2", { textContent: "Punterox está activo" }), elem("p", { className: "ayuda", textContent: `${nativo.texto}. ${nativo.progreso.silenciado ? "Otra app está usando el micrófono: usa la burbuja o el auricular." : "Para editar el guion, apágalo."}` }),
+      elem("div", { className: "botones" }, boton("Abrir cámara", () => Nativo.abrirCamara())));
+  } else {
+    const filas = [
+      [nativo.mic, "Micrófono", "Para oír tus órdenes.", "Permitir", () => Nativo.pedirMic()],
+      [nativo.accesible, nativo.completo ? "Servicio de accesibilidad" : "Mostrar sobre otras apps", nativo.completo ? "Para oírte mientras la cámara graba y mostrar la burbuja. No lee tu pantalla." : "Para la burbuja encima de la cámara.", "Activar", () => Nativo.ajustesAccesibilidad()],
+      [nativo.voces > 0, "Voz en español", "La voz de Android que te dicta.", "Instalar", () => Nativo.ajustesVoz()]
+    ], faltan = filas.filter(f => !f[0]);
+    p.append(elem("h2", { textContent: faltan.length ? "Prepara Punterox" : "Listo para dictar" }));
+    if (faltan.length) {
+      const ul = elem("ul");
+      for (const [ok, t, d, b, f] of filas) { const li = elem("li", { className: ok ? "ok" : "no" }, elem("div", {}, elem("b", { textContent: ok ? t + ": listo" : t }), elem("small", { textContent: d }))); if (!ok) li.append(boton(b, f)); ul.append(li); }
+      p.append(ul);
+      if (nativo.completo && nativo.mic && !nativo.accesible && nativo.android >= 33) p.append(elem("p", { className: "ayuda", textContent: "¿Android dice «ajuste restringido»? Abre la ficha de la app, toca los tres puntos de arriba y elige «Permitir ajustes restringidos». Después vuelve a tocar Activar." }), elem("div", { className: "botones" }, boton("Ficha de la app", () => Nativo.fichaApp())));
+    } else {
+      p.append(elem("ol", {}, ...(nativo.completo ? ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Di «Punterox, comenzar».", "Si te equivocas, di «va de nuevo»."] : ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Toca «Comenzar» en la burbuja.", "Si te equivocas, toca «Va de nuevo» o el botón siguiente del auricular."]).map(t => elem("li", { textContent: t }))));
+      if (!nativo.auricular) p.append(elem("p", { className: "ayuda aviso", textContent: "No hay auricular conectado: el dictado saldría por el parlante y quedaría en el video." }));
+    }
+  }
+  pintarResumen();
+}
+function pintarTodo() { $("texto").value = guion; pintarAjustes(); pintarLista(); pintarTira(); pintarResumen(); pintarCamara(); }
+
+function abrirCamara() { if ($("camara").hidden) { $("camara").hidden = false; document.body.style.overflow = "hidden"; $("bPlay").focus({ preventScroll: true }); $("bPlay").blur(); } }
+function cerrarCamara() {
+  detener(); $("camara").hidden = true; document.body.style.overflow = "";
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  pintarTodo(); $("lista").children[currentIndex]?.scrollIntoView({ block: "center" });
+}
+
+function dividir(auto) {
+  const hay = lineas.some(l => l.retakesForCurrentLine || l.done) || tocado;
+  if (auto && hay) return;
+  const hacer = () => { lineas = segmentar(guion, cfg.maxPalabras); currentIndex = 0; tocado = false; editando = -1; fase = "detenido"; };
+  if (hay && lineas.length) conDeshacer("Guion dividido de nuevo; se reemplazaron tus cambios.", hacer);
+  else { hacer(); pintarLista(); pintarTira(); pintarResumen(); guardar(); }
+}
+let tTexto = 0;
+$("texto").oninput = e => { guion = e.target.value; guardar(); clearTimeout(tTexto); tTexto = setTimeout(() => dividir(true), e.inputType === "insertFromPaste" ? 0 : 400); };
+$("bDividir").onclick = () => dividir(false);
+$("bReiniciar").onclick = () => conDeshacer("Estados y contadores reiniciados.", () => { currentIndex = 0; for (const l of lineas) { l.done = l.heard = false; l.retakesForCurrentLine = 0; } });
+for (const e of document.querySelectorAll("[data-cfg]")) e.addEventListener("input", () => {
+  const k = e.dataset.cfg; cfg[k] = e.type === "checkbox" ? e.checked : e.type === "range" ? +e.value : e.value;
+  if (k === "vozCmd" && cfg.vozCmd && cfg.pausa < 5) { cfg.pausa = 5; toast("Pausa subida a 5 s para que haya tiempo de oír «va de nuevo»."); }
+  if (k === "motor" || k === "rate" || k === "vozLocal") calibre = 1;
+  pintarAjustes(); pintarResumen(); guardar(); if (k === "maxPalabras") dividir(true);
+});
+for (const b of document.querySelectorAll("[data-pausa]")) b.onclick = () => { cfg.pausa = +b.dataset.pausa; pintarAjustes(); pintarResumen(); guardar(); };
+$("voz").onchange = e => { cfg.vozURI = e.target.value; calibre = 1; guardar(); };
+$("bProbarVoz").onclick = async () => {
+  const id = ++turnoId; callar(); audio();
+  if (await decir("Uno, dos, tres. Así vas a escuchar tu guion.", () => id === turnoId) === "error") toast("La voz no respondió. Prueba otra voz.");
+};
+$("bEmpezar").onclick = alternar; $("bPlay").onclick = alternar; $("bR").onclick = () => vaDeNuevo("botón");
+$("bPrev").onclick = () => mover(-1); $("bNext").onclick = () => mover(1); $("bEditar").onclick = cerrarCamara;
+$("bOcultar").onclick = () => { cfg.ocultar = !cfg.ocultar; pintarAjustes(); pintarCamara(); guardar(); };
+$("bCompleta").onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("camara").requestFullscreen?.().catch(() => {});
+if (!document.documentElement.requestFullscreen) $("bCompleta").hidden = true;
+// Tras un clic con el ratón, soltar el foco para que Espacio y las flechas sigan siendo atajos
+addEventListener("click", e => { const b = e.target.closest?.("button,input[type=range],input[type=checkbox]"); if (b && e.detail > 0) b.blur(); });
+
+/* ---------- 7. Importar, exportar y pista ---------- */
+const nombre = () => (normalizar(lineas[0]?.text || "guion").split(" ").slice(0, 5).join("-") || "guion");
+let descargas = null;
+function bajar(blob, nom) {
+  if (esApp) { const l = new FileReader(); l.onload = () => toast(Nativo.guardar(nom, l.result.split(",")[1]) ? "Guardado en Descargas: " + nom : "No se pudo guardar el archivo."); l.readAsDataURL(blob); return; }
+  if (enClaude) { if (descargas) descargas.save({ filename: nom, data: blob }).catch(e => { if (e.code !== "declined") toast("No se pudo guardar el archivo aquí."); }); else toast("Las descargas no están disponibles en esta vista."); return; }
+  const a = elem("a", { href: URL.createObjectURL(blob), download: nom }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+$("bJson").onclick = () => bajar(new Blob([JSON.stringify(foto(), null, 2)], { type: "application/json" }), nombre() + ".json");
+$("bTxt").onclick = () => bajar(new Blob([lineas.map(l => l.text + (l.extra ? ` [pausa ${l.extra}]` : "")).join("\n") + "\n"], { type: "text/plain;charset=utf-8" }), nombre() + ".txt");
+$("bImportar").onclick = () => $("archivo").click();
+$("archivo").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const t = (await f.text()).replace(/^\uFEFF/, "");
+  if (/\.json$/i.test(f.name)) {
+    let d; try { d = JSON.parse(t); } catch (x) {}
+    if (!d || !Array.isArray(d.lineas)) { toast("Ese .json no es un guion exportado desde aquí."); return; }
+    const antes = foto(); aplicar(d); fase = "detenido"; pintarTodo(); cargarVoces(); guardar();
+    toast("Guion importado.", "Deshacer", () => { aplicar(antes); pintarTodo(); cargarVoces(); guardar(); });
+  } else conDeshacer("Guion importado.", () => { guion = t; lineas = segmentar(t, cfg.maxPalabras); currentIndex = 0; tocado = false; editando = -1; });
+};
+async function construirPista(avance) {
+  const sr = 22050, partes = [];
+  const pitido = (frec, seg, nivel, total) => { const a = ruido(Math.round(total * sr)), n = Math.round(seg * sr); for (let i = 0; i < n && i < a.length; i++) a[i] += Math.sin(2 * Math.PI * frec * i / sr) * nivel * 32767 * Math.min(1, i / 400, (n - i) / 400); return a; };
+  partes.push(ruido(sr)); // 1 s para que el auricular despierte
+  if (cfg.cuenta) for (const f of [660, 660, 880]) partes.push(pitido(f, .12, .12, 1));
+  for (let i = 0; i < lineas.length; i++) {
+    avance(i + 1);
+    if (cfg.previo > 0) partes.push(pitido(330, cfg.previo, .025, cfg.previo));
+    const { p } = await sintetizar(lineas[i].text), q = new Int16Array(p.length);
+    for (let j = 0; j < p.length; j++) q[j] = p[j] * cfg.volume;
+    partes.push(q, ruido(Math.round(segPausa(lineas[i]) * sr)));
+  }
+  const total = new Int16Array(partes.reduce((s, a) => s + a.length, 0)); let o = 0; for (const a of partes) { total.set(a, o); o += a.length; }
+  return wav(total, sr);
+}
+$("bPista").onclick = async () => {
+  const b = $("bPista"), rot = b.textContent; b.disabled = true;
+  try {
+    const blob = await construirPista(i => b.textContent = `Generando ${i} de ${lineas.length}`), url = URL.createObjectURL(blob);
+    if ($("previa").src) URL.revokeObjectURL($("previa").src);
+    $("previa").src = url; $("previa").hidden = false;
+    if (enClaude) toast("Pista lista para escuchar. Para descargar el .wav, usa el archivo index.html."); else { bajar(blob, nombre() + "-pista.wav"); toast("Pista generada y descargada."); }
+  } catch (e) { console.error(e); toast("No se pudo generar la pista. Actualiza el navegador e inténtalo otra vez."); }
+  b.textContent = rot; b.disabled = false;
+};
+
+/* ---------- 8. Atajos ---------- */
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const t = e.target, enCamara = !$("camara").hidden;
+  if (!enCamara && t.matches?.("input,textarea,select,audio")) return;
+  if (esApp) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") { if (enCamara && !document.fullscreenElement) cerrarCamara(); return; }
+  if (k === " " && !enCamara && t.matches?.("button")) return; // Espacio activa el botón enfocado
+  const f = { " ": alternar, r: () => vaDeNuevo("tecla"), arrowright: () => mover(1), n: () => mover(1), arrowleft: () => mover(-1), p: () => mover(-1) }[k];
+  if (!f) return;
+  e.preventDefault(); if (k === " " && t.matches?.("button")) t.blur();
+  if (!e.repeat) f();
+});
+
+/* ---------- Arranque ---------- */
+let primeraVez = true;
+try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d) {
+  const vieja = esApp && d.cfg && d.cfg.v !== 2; aplicar(d); primeraVez = false;
+  if (vieja) { Object.assign(cfg, { maxPalabras: 12, pausa: 3, adaptar: true, cuenta: false, motor: "sistema", v: 2 }); if (!tocado) { lineas = segmentar(guion, 12); currentIndex = 0; } }
+} } catch (e) {}
+if (!guion && !lineas.length) {
+  guion = "¿Sabías que casi nadie termina de ver tus Reels? Y no es por el algoritmo.\nEs porque miras el guion en vez de mirar a la cámara. Hoy te muestro cómo grabo de corrido, con un auricular en el oído y la vista siempre al frente.\nEscucho una frase, la repito y sigo con la próxima. ¿Te equivocaste? Se repite esa frase y nada más.";
+  lineas = segmentar(guion, cfg.maxPalabras);
+}
+pintarTodo(); cargarVoces();
+if (esApp) {
+  window.nativoEvento = e => {
+    if (e.t === "voz") { if (vozNativa && vozNativa.id === e.id) { const v = vozNativa; vozNativa = null; v.res(e.ok ? "ok" : "error"); } }
+    else if (e.t === "estado") pintarPreparacion();
+  };
+  $("bInstalarVoz").onclick = () => Nativo.ajustesVoz();
+  pintarPreparacion(); setInterval(() => { if (!document.hidden) pintarPreparacion(); }, 3000);
+}
+if (enClaude) {
+  claude.use("downloads").then(d => { descargas = d; });
+  claude.use("dictation").then(d => {
+    if (!d) { $("ayMic").textContent = "El micrófono no está disponible en esta vista. Abre esta página en Chrome, no en la app de Claude."; return; }
+    oido.conectarNube(d); if (primeraVez) { cfg.vozCmd = true; cfg.pausa = Math.max(5, cfg.pausa); guardar(); } pintarAjustes(); pintarResumen();
+  });
+}
+if (synth) { synth.addEventListener?.("voiceschanged", cargarVoces); setTimeout(() => { if (!voces.length) cargarVoces(); }, 1500); }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+name: Prueba de reconocimiento
+on: { workflow_dispatch: {}, push: { paths: ["pruebas/voz.py", ".github/workflows/voz.yml"] } }
+permissions: { contents: read }
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q vosk piper-tts numpy scipy
+      - run: |
+          curl -sSfLO https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip && unzip -q vosk-model-small-es-0.42.zip
+          python -m piper.download_voices es_AR-daniela-high es_MX-ald-medium es_MX-claude-high es_ES-davefx-medium es_ES-sharvard-medium
+      - run: python pruebas/voz.py v2
