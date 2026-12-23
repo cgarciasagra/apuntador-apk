@@ -1,3 +1,4 @@
+# Compila Punterox (completo y simple) y lo prueba en un Android virtual
 name: APK
 on: { workflow_dispatch: {}, push: { paths: ["app/**", "*.kts", "gradle.properties", "pruebas/android.*", ".github/workflows/apk.yml"] } }
 permissions: { contents: write }
