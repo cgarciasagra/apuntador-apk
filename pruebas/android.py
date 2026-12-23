@@ -83,6 +83,22 @@ try:
     for f in vs: adb("pull", f, "capturas/" + os.path.basename(f))
     adb("shell", "am", "start", "-n", ACT); time.sleep(3); ok("el editor muestra los contadores", js("lineas[0].retakesForCurrentLine") == 1); foto("8-vuelta")
     js("Nativo.apagar()"); time.sleep(1); ok("se apaga", js(P + ".activo") is False)
+    # voz argentina incluida, y avance apenas termina de hablar
+    ok("la voz argentina no es la predeterminada", js("vozActual().voiceURI") != "punterox-ar"); js("cfg.vozURI='punterox-ar';cfg.pausa=10;currentIndex=0;lineas.forEach(l=>{l.done=false;l.retakesForCurrentLine=0});guardarYa()"); t = time.time()
+    ok("prepara todas las frases", espera(f"(a=>a.error||a.total>0&&a.listas===a.total)({P}.vozAr)===true", 300), js(f"JSON.stringify({P}.vozAr)") + f" en {time.time()-t:.0f}s"); foto("11-voz-argentina")
+    t = time.time(); ok("suena la voz argentina", js("decir(lineas[0].text,()=>true)") == "ok" and 1.5 < time.time() - t < 9, f"{time.time()-t:.1f}s")
+    js("activarPunterox()"); fase("ESPERANDO", 15); js("Nativo.orden('comenzar')"); t = time.time(); ok("dicta con la voz argentina", fase("TURNO", 30), f"{time.time()-t:.1f}s " + est())
+    js(f'Nativo.inyectar("{BIEN}")'); t = time.time(); ok("sigue apenas termina, sin esperar los 10 s", espera(P + ".progreso.currentIndex==1", 20) and time.time() - t < 8.5, f"{time.time()-t:.1f}s " + est())
+    fase("TURNO", 30); js(f'Nativo.inyectar("{INI}")'); time.sleep(5); ok("no sigue si dijo otra cosa", js(P + ".progreso.currentIndex") == 1, est()); js("Nativo.apagar()"); time.sleep(1)
+    # guion compartido desde otra app
+    adb("shell", "am start -a android.intent.action.SEND -t text/plain -n " + ACT + " --es android.intent.extra.TEXT 'Guion_compartido desde otra app con varias palabras.'"); ok("recibe un texto compartido", espera("guion.startsWith('Guion_compartido')", 10), js("guion"))
+    open("g.txt", "wb").write("Guión del Bloc de notas: mañana sale el nuevo reel, ¿lo ves?".encode("cp1252")); adb("push", "g.txt", "/sdcard/Download/guion-prueba.txt"); time.sleep(2)
+    q = adb("shell", "content query --uri content://media/external/file --projection _id --where \"_display_name='guion-prueba.txt'\""); print(q); i = re.search(r"_id=(\d+)", q)
+    if i:
+        print(adb("shell", f"am start -a android.intent.action.SEND -t text/plain -n {ACT} --grant-read-uri-permission --eu android.intent.extra.STREAM content://media/external/file/{i[1]}")); r1 = espera("guion.startsWith('Guión del Bloc')", 8)
+        if not r1: adb("shell", f"am start -a android.intent.action.VIEW -t text/plain -n {ACT} --grant-read-uri-permission -d content://media/external/file/{i[1]}"); r1 = espera("guion.startsWith('Guión del Bloc')", 8)
+        ok("recibe un archivo .txt con acentos", r1, js("guion+' / '+$('toast').textContent"))
+    ok("los guiones anteriores siguen guardados", js("biblio.lista.length") >= 2, js("biblio.lista.map(tituloDe).join(' | ')")); foto("12-compartido")
     # versión simple: burbuja sin accesibilidad
     adb("shell", "am", "force-stop", PKG); PKG = S; adb("shell", "am", "start", "-W", "-n", S + "/ar.apuntador.oido.MainActivity"); time.sleep(8); ws = conectar()
     ok("simple: lista", espera(P + ".modelo&&" + P + ".accesible", 60), est()); foto("9-simple"); js('Nativo.inyectar(btoa("\\0\\0"));activarPunterox()'); ok("simple: espera", fase("ESPERANDO", 15), est())

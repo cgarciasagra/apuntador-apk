@@ -4,9 +4,8 @@ android {
     compileSdk = 35
     defaultConfig {
         minSdk = 26; targetSdk = 34
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt(); versionName = "2.0.$versionCode"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt(); versionName = "2.1.$versionCode"
     }
-    // Clave de prueba fija: permite actualizar la app encima de la anterior sin desinstalar
     // La clave de firma no está en el repositorio: GitHub la entrega como secreto al compilar
     val clave = System.getenv("FIRMA_CLAVE") ?: ""
     signingConfigs { create("fija") { storeFile = file(System.getenv("FIRMA_ARCHIVO") ?: "firma.keystore"); storePassword = clave; keyAlias = "punterox"; keyPassword = clave; enableV1Signing = true; enableV2Signing = true; enableV3Signing = true } }
@@ -24,10 +23,12 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so") } }
     lint { checkReleaseBuilds = false }
 }
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation(files("libs/sherpa-onnx.aar"))
 }

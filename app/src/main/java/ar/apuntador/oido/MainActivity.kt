@@ -64,6 +64,29 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Puente(), "Nativo")
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         Dictador.oyentes.add(cambio)
+        if (s == null) tomar(intent)
+    }
+
+    /** Guion que llega con «Compartir» o «Abrir con» desde WhatsApp, Archivos, Notas, etc. */
+    @Volatile private var recibido: String? = null
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); tomar(i) }
+    private fun tomar(i: Intent?) {
+        if (i == null || i.action != Intent.ACTION_SEND && i.action != Intent.ACTION_VIEW) return
+        @Suppress("DEPRECATION") val uri = if (i.action == Intent.ACTION_VIEW) i.data else i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        val suelto = i.getStringExtra(Intent.EXTRA_TEXT)
+        if (uri != null && uri.scheme != "content") return
+        Thread {
+            val t = try {
+                if (uri == null) suelto else contentResolver.openInputStream(uri)?.use { e ->
+                    val b = ByteArray(400_000); var n = 0
+                    while (n < b.size) { val x = e.read(b, n, b.size - n); if (x < 0) break; n += x }
+                    // UTF-8 y, si no lo es, la codificación del Bloc de notas viejo
+                    try { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b, 0, n)).toString() } catch (_: java.nio.charset.CharacterCodingException) {
+                        if (n > 1 && b[0] == (-1).toByte() && b[1] == (-2).toByte()) String(b, 0, n, Charsets.UTF_16) else String(b, 0, n, charset("windows-1252")) }
+                }
+            } catch (e: Exception) { emitir(JSONObject().put("t", "aviso").put("texto", "No se pudo leer ese archivo.")); null }
+            if (!t.isNullOrBlank()) { recibido = t; cambio() }
+        }.start()
     }
 
     /** Versión completa: servicio de accesibilidad encendido. Versión simple: permiso para mostrarse sobre otras apps. */
@@ -72,14 +95,17 @@ class MainActivity : Activity() {
 
     inner class Puente {
         @JavascriptInterface fun estado(): String = JSONObject().put("completo", BuildConfig.COMPLETO).put("mic", tiene(RECORD_AUDIO)).put("accesible", accesible()).put("enAjustes", accesibleEnAjustes())
-            .put("voces", Dictador.voz.voces().size).put("auricular", Dictador.auricular()).put("modelo", Dictador.modeloListo).put("android", Build.VERSION.SDK_INT)
+            .put("voces", Dictador.voz.voces().size + 1).put("vozAr", Dictador.voz.argentina.estado()).put("recibido", recibido != null).put("auricular", Dictador.auricular()).put("modelo", Dictador.modeloListo).put("android", Build.VERSION.SDK_INT)
             .put("activo", Dictador.activo).put("texto", Dictador.texto()).put("progreso", Dictador.progreso()).toString()
-        @JavascriptInterface fun voces(): String = JSONArray(Dictador.voz.voces().map {
+        /** Devuelve el guion compartido desde otra app y lo olvida. */
+        @JavascriptInterface fun recibir(): String = (recibido ?: "").also { recibido = null }
+        @JavascriptInterface fun preparar(textos: String) { val a = JSONArray(textos); Dictador.voz.argentina.preparar(List(a.length()) { a.getString(it) }) }
+        @JavascriptInterface fun voces(): String = JSONArray(listOf(JSONObject().put("name", "Argentina, Daniela").put("lang", "es-AR").put("voiceURI", VozArgentina.ID).put("localService", true).put("calidad", 0)) + Dictador.voz.voces().map {
             JSONObject().put("name", it.locale.getDisplayCountry(Locale("es")).ifBlank { "Español" }).put("lang", it.locale.toLanguageTag())
                 .put("voiceURI", it.name).put("localService", !it.isNetworkConnectionRequired).put("calidad", it.quality)
         }).toString()
         @JavascriptInterface fun hablar(id: String, texto: String, vel: Float, tono: Float, vol: Float, voz: String) = runOnUiThread {
-            if (!Dictador.activo) Dictador.voz.hablar(texto, voz, vel, tono, vol) { ok -> emitir(JSONObject().put("t", "voz").put("id", id).put("ok", ok)) }
+            if (!Dictador.activo) Dictador.voz.hablar(texto, voz, vel, tono, vol, 90_000) { ok -> emitir(JSONObject().put("t", "voz").put("id", id).put("ok", ok)) }
         }
         @JavascriptInterface fun callar() = runOnUiThread { if (!Dictador.activo) Dictador.voz.callar() }
         @JavascriptInterface fun armar(datos: String) = runOnUiThread {

@@ -107,8 +107,10 @@ kbd{font:inherit;font-size:.8em;opacity:.7;margin-left:.45em}
 @media (hover:none){kbd{display:none}}
 
 .solo-app{display:none}
+html:not(.app) .solo-app{display:none!important}
 html.app .solo-app{display:block} html.app .solo-web{display:none!important}
 #prep{border:1px solid var(--borde);border-radius:8px;padding:1rem;margin-bottom:1.6rem}
+#biblio{margin-bottom:1.6rem} #biblio select{margin-top:.6rem}
 #prep ul{list-style:none;margin:.6rem 0 0;padding:0}
 #prep li{display:flex;gap:.8rem;align-items:center;justify-content:space-between;padding:.55rem 0;border-top:1px solid #1c232d}
 #prep li>div{min-width:0} #prep b{display:block;font-weight:600} #prep li.ok b{color:#86b8a0} #prep li.no b{color:var(--ambar)}
@@ -145,6 +147,12 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
 <main>
   <div class="guion">
     <section id="prep" class="solo-app"></section>
+    <section id="biblio">
+      <h2><label for="selGuion">Mis guiones</label></h2>
+      <select id="selGuion"></select>
+      <div class="botones"><button id="bNuevo">Nuevo guion</button><button id="bBorrarGuion">Borrar este guion</button></div>
+      <p class="ayuda solo-app">Desde WhatsApp o Archivos también puedes tocar «Compartir» sobre un .txt y elegir Punterox.</p>
+    </section>
     <h2><label for="texto">Guion</label></h2>
     <textarea id="texto" spellcheck="true" placeholder="Pega aquí tu guion. Se divide solo en frases cortas."></textarea>
     <p class="ayuda">Escribe <code>[pausa 2]</code> dentro del guion para sumar 2 segundos después de esa frase.</p>
@@ -153,6 +161,7 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
         <input type="range" id="maxPalabras" data-cfg="maxPalabras" min="6" max="14" step="1"></div>
       <button id="bDividir">Dividir en frases</button>
     </div>
+    <p class="ayuda aviso" id="ayDividir" hidden>Cambiaste el guion, pero las frases de abajo tienen ediciones tuyas. Toca «Dividir en frases» para actualizarlas.</p>
 
     <div class="cabeza-lista"><h2>Frases</h2><button id="bReiniciar">Reiniciar estados y contadores</button></div>
     <div class="tira" id="tira1" aria-hidden="true"></div>
@@ -165,7 +174,7 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
       <h2>Voz</h2>
       <div class="campo solo-web"><label for="motor">Motor</label>
         <select id="motor" data-cfg="motor" aria-label="Motor"><option value="sistema">Voz del sistema (más natural)</option><option value="local">Voz local integrada (robótica, sin internet)</option></select></div>
-      <div class="campo" id="cVozS"><label for="voz">Voz del sistema</label><select id="voz"></select><p class="ayuda" id="ayVoz"></p></div>
+      <div class="campo" id="cVozS"><label for="voz">Voz que te dicta</label><select id="voz"></select><p class="ayuda" id="ayVoz"></p><p class="ayuda" id="ayVozAr" hidden></p></div>
       <div class="campo solo-web"><label for="vozLocal">Voz local y de la pista</label>
         <select id="vozLocal" data-cfg="vozLocal"><option value="es-la|">Latinoamérica, grave</option><option value="es-la|f2">Latinoamérica, aguda</option><option value="es|">España, grave</option><option value="es|f2">España, aguda</option></select></div>
       <div class="campo"><label for="rate">Velocidad <output data-de="rate"></output></label><input type="range" id="rate" data-cfg="rate" min="0.6" max="1.8" step="0.05"></div>
@@ -177,6 +186,8 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
     <section>
       <h2>Ritmo</h2>
       <div class="campo"><label for="pausa">Pausa entre frases <output data-de="pausa"></output></label><input type="range" id="pausa" data-cfg="pausa" min="0.5" max="10" step="0.1"></div>
+      <label class="check solo-app" style="display:flex"><input type="checkbox" data-cfg="avanzar"><span>Seguir apenas termino de decir la frase, sin esperar toda la pausa</span></label>
+      <div class="campo solo-app"><label for="alTerminar">Silencio para darla por terminada <output data-de="alTerminar"></output></label><input type="range" id="alTerminar" data-cfg="alTerminar" min="0.8" max="4" step="0.1"><p class="ayuda">Es el tiempo que tienes para decir «va de nuevo» al terminar la frase.</p></div>
       <div class="campo solo-app"><label for="pausaRepetir">Espera después de «va de nuevo» <output data-de="pausaRepetir"></output></label><input type="range" id="pausaRepetir" data-cfg="pausaRepetir" min="0.3" max="6" step="0.1"></div>
       <div class="botones solo-web"><button data-pausa="3">Normal 3,0 s</button><button data-pausa="0.6">Rápido 0,6 s</button></div>
       <p class="ayuda solo-web">«Rápido» deja huecos de 0,6 s, por encima del umbral <code>--min-silence 0.45</code> de auto_cut_prompter.py. Sirve para hablar casi encima del dictado.</p>
@@ -213,7 +224,10 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
       <div class="campo"><label for="brillo">Brillo del texto <output data-de="brillo"></output></label><input type="range" id="brillo" data-cfg="brillo" min="0.25" max="1" step="0.05"></div>
       <label class="check"><input type="checkbox" id="ocultar" data-cfg="ocultar"><span>Ocultar el texto y dejar solo el progreso</span></label>
     </section>
-    <section><p class="ayuda">Todo se guarda en este navegador. <span class="solo-web">La voz local usa meSpeak/eSpeak (licencia GPL).</span></p></section>
+    <section><p class="ayuda">Todo se guarda en este dispositivo. <span class="solo-web">La voz local usa meSpeak/eSpeak (licencia GPL).</span></p>
+      <details class="solo-app"><summary>Créditos y licencias</summary>
+        <p class="ayuda">Reconocimiento de voz: Vosk y su modelo en español (Apache 2.0). Voz argentina: Piper «Daniela», entrenada por larcanio con datos de OpenSLR 61 (CC BY-SA 4.0). Motor de esa voz: sherpa-onnx (Apache 2.0), ONNX Runtime (MIT) y eSpeak NG (GPL 3). También usa JNA y AndroidX WebKit (Apache 2.0).</p>
+        <div class="botones"><button id="bLicencias">Ver textos completos</button></div><pre id="licencias" hidden style="white-space:pre-wrap;font-size:.75rem;max-height:60vh;overflow:auto"></pre></details></section>
   </aside>
 </main>
 
@@ -263,9 +277,9 @@ const CLAVE = "apuntador-oido.v1";
 const PREDET = {
   maxPalabras: 8, motor: "sistema", vozURI: "", vozLocal: "es-la|", rate: 1, pitch: 1, volume: 1,
   pausa: vozDeFabrica ? 5 : 3, adaptar: false, cuenta: true, despierto: true, previo: 0.2,
-  vozCmd: vozDeFabrica, antieco: esAndroid ? "ignorar" : "suspender", brillo: 1, ocultar: false, pausaRepetir: 1, v: 1
+  vozCmd: vozDeFabrica, antieco: esAndroid ? "ignorar" : "suspender", brillo: 1, ocultar: false, pausaRepetir: 1, avanzar: true, alTerminar: 1.5, v: 1
 };
-const RANGOS = { maxPalabras: [6, 14], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], brillo: [.25, 1] };
+const RANGOS = { maxPalabras: [6, 14], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], alTerminar: [.8, 4], brillo: [.25, 1] };
 const OPCIONES = { motor: ["sistema", "local"], antieco: ["suspender", "ignorar"], vozLocal: ["es-la|", "es-la|f2", "es|", "es|f2"] };
 if (esApp) Object.assign(PREDET, { maxPalabras: 12, adaptar: true, cuenta: false, v: 2 });
 let cfg = { ...PREDET };
@@ -296,9 +310,21 @@ function sanear(d) { // valida datos de localStorage o de un .json importado
 const foto = () => JSON.parse(JSON.stringify({ app: "apuntador-oido", version: 1, cfg, guion, lineas, currentIndex, tocado }));
 function aplicar(d) { ({ cfg, guion, lineas, currentIndex, tocado } = sanear(d)); editando = -1; }
 let tGuardar = 0, avisoGuardado = false;
+/* Biblioteca: cada guion guarda su texto, sus frases y por dónde ibas. Los ajustes son comunes a todos. */
+const CLAVE_BIB = "punterox.guiones.v1";
+let biblio = { actual: "", lista: [] };
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const tituloDe = g => (g.guion || g.lineas[0]?.text || "").trim().replace(/\s+/g, " ").split(" ").slice(0, 8).join(" ").slice(0, 60) || "Guion vacío";
+function anotarActual() {
+  const { guion: g, lineas: l, currentIndex: c, tocado: t } = foto();
+  let e = biblio.lista.find(x => x.id === biblio.actual);
+  if (!e) { biblio.actual ||= nuevoId(); biblio.lista.unshift(e = { id: biblio.actual }); }
+  const cambio = e.guion !== undefined && tituloDe(e) !== tituloDe({ guion: g, lineas: l });
+  Object.assign(e, { guion: g, lineas: l, currentIndex: c, tocado: t }); if (cambio) pintarBiblio();
+}
 function guardarYa() {
   clearTimeout(tGuardar);
-  try { localStorage.setItem(CLAVE, JSON.stringify(foto())); }
+  try { localStorage.setItem(CLAVE, JSON.stringify(foto())); anotarActual(); localStorage.setItem(CLAVE_BIB, JSON.stringify(biblio)); prepararVoz(); }
   catch (e) { if (!avisoGuardado) { avisoGuardado = true; toast("Este navegador no permite guardar. Exporta el .json para no perder el guion."); } }
 }
 function guardar() { clearTimeout(tGuardar); tGuardar = setTimeout(guardarYa, 250); }
@@ -424,7 +450,7 @@ function puntajeVoz(v) {
 }
 function cargarVoces() {
   if (!synth && !esApp) { $("ayVoz").textContent = "Este navegador no tiene voces del sistema. Usa la voz local."; $("voz").disabled = true; return; }
-  voces = (esApp ? JSON.parse(Nativo.voces()).map((v, i) => ({ ...v, name: `${v.name}, voz ${i + 1}` })) : synth.getVoices().slice()).sort((a, b) => puntajeVoz(b) - puntajeVoz(a) || a.name.localeCompare(b.name));
+  voces = (esApp ? JSON.parse(Nativo.voces()).map((v, i) => v.voiceURI === "punterox-ar" ? v : ({ ...v, name: `${v.name}, voz ${i}` })) : synth.getVoices().slice()).sort((a, b) => puntajeVoz(b) - puntajeVoz(a) || a.name.localeCompare(b.name));
   const sel = $("voz"); sel.textContent = "";
   const es = voces.filter(v => puntajeVoz(v) >= 0), otras = voces.filter(v => puntajeVoz(v) < 0);
   for (const [t, g] of [["Español", es], ["Otros idiomas", otras]]) if (g.length) {
@@ -436,7 +462,7 @@ function cargarVoces() {
   const elegida = vozActual(); if (elegida) sel.value = elegida.voiceURI;
   $("ayVoz").textContent = es.length ? "" : "No hay voces en español en este dispositivo. Instala una" + (esApp ? " con el botón de abajo." : " en el sistema o usa la voz local.");
 }
-const vozActual = () => voces.find(v => v.voiceURI === cfg.vozURI) || voces[0] || null;
+const vozActual = () => voces.find(v => v.voiceURI === cfg.vozURI) || voces.find(v => v.voiceURI !== "punterox-ar") || voces[0] || null; // la argentina incluida solo si se elige
 
 let vozNativa = null, nVoz = 0;
 function decirSistema(texto, vivo) {
@@ -855,7 +881,7 @@ function pintarCamara() {
   $("camara").style.setProperty("--brillo", cfg.brillo);
   pintarMic();
 }
-const FORMATO = { maxPalabras: v => v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
+const FORMATO = { maxPalabras: v => v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", alTerminar: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
 function pintarAjustes() {
   for (const e of document.querySelectorAll("[data-cfg]")) { const v = cfg[e.dataset.cfg]; if (e.type === "checkbox") e.checked = v; else e.value = v; }
   for (const o of document.querySelectorAll("[data-de]")) o.textContent = FORMATO[o.dataset.de](cfg[o.dataset.de]);
@@ -872,11 +898,13 @@ let nativo = { activo: false };
 function activarPunterox() {
   leerNativo();
   if (nativo.activo) return Nativo.apagar();
+  if (tTexto) { clearTimeout(tTexto); tTexto = 0; dividir(true); } // lo recién escrito también cuenta
+  if (!lineas.length) return toast("Pega un guion antes de empezar.");
   const falta = !nativo.mic ? "el micrófono" : !nativo.accesible ? (nativo.completo ? "el servicio de accesibilidad" : "mostrar sobre otras apps") : !nativo.voces ? "la voz en español" : "";
   if (falta) { $("prep").scrollIntoView({ block: "start" }); toast(`Falta activar ${falta}.`); return; }
-  const v = vozActual(); guardarYa();
+  const v = vozActual(); guardarYa(); clearTimeout(tPreparar); preparado = "";
   Nativo.armar(JSON.stringify({ lineas, currentIndex, cfg: { ...cfg, vozURI: v ? v.voiceURI : "" } }));
-  toast(nativo.completo ? "Punterox está activo. Abre tu cámara, empieza a grabar y di «Punterox, comenzar»." : "Punterox está activo. Abre tu cámara, empieza a grabar y toca «Comenzar» en la burbuja.", "Abrir cámara", () => Nativo.abrirCamara(), 15000);
+  toast(nativo.completo ? "Punterox está activo. Abre tu cámara, empieza a grabar y di «Punterox, comenzar»." : "Punterox está activo. Abre tu cámara, empieza a grabar y toca «Comenzar» en la burbuja o di «Punterox, comenzar».", "Abrir cámara", () => Nativo.abrirCamara(), 15000);
 }
 function leerNativo() {
   nativo = JSON.parse(Nativo.estado()); const p = nativo.progreso;
@@ -890,11 +918,14 @@ function leerNativo() {
 function pintarPreparacion() {
   if (!esApp) return;
   leerNativo(); if (nativo.voces !== voces.length) cargarVoces();
+  if (nativo.recibido && !nativo.activo) { const t = Nativo.recibir(); if (t.trim()) { recibirTexto(t); leerNativo(); } }
+  $("ayVozAr").textContent = textoVozAr(); $("ayVozAr").hidden = !textoVozAr();
+  for (const id of ["selGuion", "bNuevo", "voz", "bImportar"]) $(id).disabled = nativo.activo; $("bBorrarGuion").disabled = nativo.activo || biblio.lista.length < 2 && !guion;
   const p = $("prep"); p.textContent = "";
   document.querySelector(".guion").inert = false; $("texto").disabled = $("bDividir").disabled = $("bReiniciar").disabled = nativo.activo;
   const boton = (t, f) => elem("button", { textContent: t, onclick: f });
   if (nativo.activo) {
-    p.append(elem("h2", { textContent: "Punterox está activo" }), elem("p", { className: "ayuda", textContent: `${nativo.texto}. ${nativo.progreso.silenciado ? "Otra app está usando el micrófono: usa la burbuja o el auricular." : "Para editar el guion, apágalo."}` }),
+    p.append(elem("h2", { textContent: "Punterox está activo" }), elem("p", { className: "ayuda", textContent: `${nativo.texto}. ${nativo.progreso.silenciado ? "Otra app está usando el micrófono: usa la burbuja o el auricular." : nativo.recibido ? "Llegó un guion nuevo: apaga Punterox para cargarlo." : "Para editar o cambiar el guion, apágalo."}` }),
       elem("div", { className: "botones" }, boton("Abrir cámara", () => Nativo.abrirCamara())));
   } else {
     const filas = [
@@ -909,7 +940,8 @@ function pintarPreparacion() {
       p.append(ul);
       if (nativo.completo && nativo.mic && !nativo.accesible && nativo.android >= 33) p.append(elem("p", { className: "ayuda", textContent: "¿Android dice «ajuste restringido»? Abre la ficha de la app, toca los tres puntos de arriba y elige «Permitir ajustes restringidos». Después vuelve a tocar Activar." }), elem("div", { className: "botones" }, boton("Ficha de la app", () => Nativo.fichaApp())));
     } else {
-      p.append(elem("ol", {}, ...(nativo.completo ? ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Di «Punterox, comenzar».", "Si te equivocas, di «va de nuevo»."] : ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Toca «Comenzar» en la burbuja.", "Si te equivocas, toca «Va de nuevo» o el botón siguiente del auricular."]).map(t => elem("li", { textContent: t }))));
+      p.append(elem("ol", {}, ...(nativo.completo ? ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Di «Punterox, comenzar».", "Si te equivocas, di «va de nuevo»."] : ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Toca «Comenzar» en la burbuja. Si filmas con otro celular, también puedes decir «Punterox, comenzar».", "Si te equivocas, di o toca «Va de nuevo»."]).map(t => elem("li", { textContent: t }))));
+      if (textoVozAr()) p.append(elem("p", { className: "ayuda", textContent: textoVozAr() }));
       if (!nativo.auricular) p.append(elem("p", { className: "ayuda aviso", textContent: "No hay auricular conectado: el dictado saldría por el parlante y quedaría en el video." }));
     }
   }
@@ -924,15 +956,76 @@ function cerrarCamara() {
   pintarTodo(); $("lista").children[currentIndex]?.scrollIntoView({ block: "center" });
 }
 
+function pintarBiblio() {
+  const s = $("selGuion"); s.textContent = "";
+  for (const g of biblio.lista) s.append(new Option(tituloDe(g), g.id, false, g.id === biblio.actual));
+  $("bBorrarGuion").disabled = nativo.activo || biblio.lista.length < 2 && !guion;
+}
+function cargarGuion(g) { // sin tocar los ajustes
+  const c = cfg; aplicar({ ...g, cfg }); cfg = c; biblio.actual = g.id; fase = "detenido"; $("toast").hidden = true; $("ayDividir").hidden = true;
+  clearTimeout(tTexto); pintarTodo(); guardarYa(); pintarBiblio();
+}
+function guionNuevo(texto) {
+  clearTimeout(tTexto); guardarYa();
+  const vacio = biblio.lista.find(g => !g.guion.trim()), g = vacio || { id: nuevoId() };
+  Object.assign(g, { guion: texto, lineas: segmentar(texto, cfg.maxPalabras), currentIndex: 0, tocado: false });
+  biblio.lista = [g, ...biblio.lista.filter(x => x !== g)]; cargarGuion(g);
+}
+function recibirTexto(t) { // de un archivo importado o compartido desde otra app
+  t = t.replace(/^\uFEFF/, ""); let d = null;
+  if (/^\s*\{/.test(t)) try { d = JSON.parse(t); } catch (x) {}
+  if (d && Array.isArray(d.lineas)) {
+    const s = sanear(d); guionNuevo(s.guion || s.lineas.map(l => l.text).join("\n"));
+    lineas = s.lineas; currentIndex = s.currentIndex; tocado = s.tocado; if (d.cfg) cfg = s.cfg;
+    pintarTodo(); cargarVoces(); guardarYa();
+  } else guionNuevo(t);
+  toast(`Guion cargado: ${lineas.length} ${lineas.length === 1 ? "frase" : "frases"}.`);
+}
+$("selGuion").onchange = e => { clearTimeout(tTexto); guardarYa(); const g = biblio.lista.find(x => x.id === e.target.value); if (g) cargarGuion(g); };
+$("bNuevo").onclick = () => { guionNuevo(""); $("texto").focus(); };
+$("bBorrarGuion").onclick = () => {
+  guardarYa(); const i = biblio.lista.findIndex(g => g.id === biblio.actual), g = biblio.lista[i]; biblio.lista.splice(i, 1);
+  if (!biblio.lista.length) biblio.lista.push({ id: nuevoId(), guion: "", lineas: [], currentIndex: 0, tocado: false });
+  cargarGuion(biblio.lista[Math.min(i, biblio.lista.length - 1)]);
+  toast("Guion borrado.", "Deshacer", () => { guardarYa(); biblio.lista.splice(i, 0, g); cargarGuion(g); });
+};
+
+/* Voz argentina: se fabrican las frases de antemano */
+const VOZ_AR = "punterox-ar"; let tPreparar = 0, preparado = "[]";
+function prepararVoz() {
+  if (!esApp || nativo.activo) return;
+  const v = vozActual(), t = v && v.voiceURI === VOZ_AR ? JSON.stringify(lineas.map(l => l.text)) : "[]";
+  if (t === preparado) return;
+  clearTimeout(tPreparar); tPreparar = setTimeout(() => { preparado = t; Nativo.preparar(t); }, 1200);
+}
+function textoVozAr() {
+  const v = vozActual(), a = nativo.vozAr; if (!a || !v || v.voiceURI !== VOZ_AR) return "";
+  if (a.error) return "La voz argentina no funciona en este celular: se usará la de Android. Detalle: " + a.error;
+  const ritmo = a.segundos ? ` En este celular tarda unos ${Math.max(1, Math.round(a.segundos))} s por frase, y solo la primera vez.` : "";
+  if (a.listas < a.total) return `Preparando la voz argentina: ${a.listas} de ${a.total} frases.${ritmo} Si empiezas antes, las que falten salen con la voz de Android.`;
+  return a.total ? "Voz argentina lista para todo el guion." + ritmo : "";
+}
+
+/* auto: al escribir o pegar. Conserva el avance de las frases que siguen iguales; si es otro guion, empieza de cero. */
 function dividir(auto) {
   const hay = lineas.some(l => l.retakesForCurrentLine || l.done) || tocado;
-  if (auto && hay) return;
+  $("ayDividir").hidden = true;
+  if (auto && hay) {
+    const nuevas = segmentar(guion, cfg.maxPalabras), viejas = new Map(lineas.map(l => [l.text, l])), iguales = nuevas.filter(l => viejas.has(l.text)).length;
+    if (tocado && iguales && iguales >= nuevas.length / 2) { $("ayDividir").hidden = false; return; }
+    const antes = foto(), sigue = lineas[currentIndex]?.text;
+    lineas = nuevas.map(l => viejas.get(l.text) || l); if (!iguales) tocado = false; editando = -1; fase = "detenido";
+    currentIndex = Math.max(0, lineas.findIndex(l => l.text === sigue));
+    pintarLista(); pintarTira(); pintarResumen(); guardar();
+    if (!iguales && lineas.length && antes.lineas.length) toast(`Guion nuevo: ${lineas.length} frases.`);
+    return;
+  }
   const hacer = () => { lineas = segmentar(guion, cfg.maxPalabras); currentIndex = 0; tocado = false; editando = -1; fase = "detenido"; };
   if (hay && lineas.length) conDeshacer("Guion dividido de nuevo; se reemplazaron tus cambios.", hacer);
   else { hacer(); pintarLista(); pintarTira(); pintarResumen(); guardar(); }
 }
 let tTexto = 0;
-$("texto").oninput = e => { guion = e.target.value; guardar(); clearTimeout(tTexto); tTexto = setTimeout(() => dividir(true), e.inputType === "insertFromPaste" ? 0 : 400); };
+$("texto").oninput = e => { guion = e.target.value; guardar(); clearTimeout(tTexto); tTexto = setTimeout(() => { tTexto = 0; dividir(true); }, e.inputType === "insertFromPaste" ? 0 : 400); };
 $("bDividir").onclick = () => dividir(false);
 $("bReiniciar").onclick = () => conDeshacer("Estados y contadores reiniciados.", () => { currentIndex = 0; for (const l of lineas) { l.done = l.heard = false; l.retakesForCurrentLine = 0; } });
 for (const e of document.querySelectorAll("[data-cfg]")) e.addEventListener("input", () => {
@@ -942,10 +1035,14 @@ for (const e of document.querySelectorAll("[data-cfg]")) e.addEventListener("inp
   pintarAjustes(); pintarResumen(); guardar(); if (k === "maxPalabras") dividir(true);
 });
 for (const b of document.querySelectorAll("[data-pausa]")) b.onclick = () => { cfg.pausa = +b.dataset.pausa; pintarAjustes(); pintarResumen(); guardar(); };
-$("voz").onchange = e => { cfg.vozURI = e.target.value; calibre = 1; guardar(); };
+$("voz").onchange = e => { cfg.vozURI = e.target.value; calibre = 1; guardarYa(); if (esApp) pintarPreparacion(); };
 $("bProbarVoz").onclick = async () => {
-  const id = ++turnoId; callar(); audio();
-  if (await decir("Uno, dos, tres. Así vas a escuchar tu guion.", () => id === turnoId) === "error") toast("La voz no respondió. Prueba otra voz.");
+  const id = ++turnoId, b = $("bProbarVoz"); callar(); audio();
+  const t = setTimeout(() => { if (id === turnoId && vozActual()?.voiceURI === "punterox-ar") b.textContent = "Preparando…"; }, 600);
+  setTimeout(() => b.textContent = "Probar voz", 60000);
+  const res = decir("Uno, dos, tres. Así vas a escuchar tu guion.", () => id === turnoId);
+  if (await res === "error") toast("La voz no respondió. Prueba otra voz.");
+  clearTimeout(t); b.textContent = "Probar voz";
 };
 $("bEmpezar").onclick = alternar; $("bPlay").onclick = alternar; $("bR").onclick = () => vaDeNuevo("botón");
 $("bPrev").onclick = () => mover(-1); $("bNext").onclick = () => mover(1); $("bEditar").onclick = cerrarCamara;
@@ -968,12 +1065,8 @@ $("bImportar").onclick = () => $("archivo").click();
 $("archivo").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   const t = (await f.text()).replace(/^\uFEFF/, "");
-  if (/\.json$/i.test(f.name)) {
-    let d; try { d = JSON.parse(t); } catch (x) {}
-    if (!d || !Array.isArray(d.lineas)) { toast("Ese .json no es un guion exportado desde aquí."); return; }
-    const antes = foto(); aplicar(d); fase = "detenido"; pintarTodo(); cargarVoces(); guardar();
-    toast("Guion importado.", "Deshacer", () => { aplicar(antes); pintarTodo(); cargarVoces(); guardar(); });
-  } else conDeshacer("Guion importado.", () => { guion = t; lineas = segmentar(t, cfg.maxPalabras); currentIndex = 0; tocado = false; editando = -1; });
+  if (/\.json$/i.test(f.name) && !/"lineas"/.test(t)) return toast("Ese .json no es un guion exportado desde aquí.");
+  recibirTexto(t);
 };
 async function construirPista(avance) {
   const sr = 22050, partes = [];
@@ -1022,15 +1115,18 @@ try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d) {
   const vieja = esApp && d.cfg && d.cfg.v !== 2; aplicar(d); primeraVez = false;
   if (vieja) { Object.assign(cfg, { maxPalabras: 12, pausa: 3, adaptar: true, cuenta: false, motor: "sistema", v: 2 }); if (!tocado) { lineas = segmentar(guion, 12); currentIndex = 0; } }
 } } catch (e) {}
-if (!guion && !lineas.length) {
+try { const b = JSON.parse(localStorage.getItem(CLAVE_BIB)); if (b && Array.isArray(b.lista)) biblio = { actual: String(b.actual || ""), lista: b.lista.filter(g => g && g.id && typeof g.guion === "string" && Array.isArray(g.lineas)) }; } catch (e) {}
+if (primeraVez && !guion && !lineas.length) {
   guion = "¿Sabías que casi nadie termina de ver tus Reels? Y no es por el algoritmo.\nEs porque miras el guion en vez de mirar a la cámara. Hoy te muestro cómo grabo de corrido, con un auricular en el oído y la vista siempre al frente.\nEscucho una frase, la repito y sigo con la próxima. ¿Te equivocaste? Se repite esa frase y nada más.";
   lineas = segmentar(guion, cfg.maxPalabras);
 }
-pintarTodo(); cargarVoces();
+pintarTodo(); cargarVoces(); anotarActual(); pintarBiblio(); guardarYa();
+$("bLicencias").onclick = async () => { const p = $("licencias"); if (!p.textContent) p.textContent = await (await fetch("licencias.txt")).text().catch(() => "No se pudieron abrir."); p.hidden = !p.hidden; };
 if (esApp) {
   window.nativoEvento = e => {
     if (e.t === "voz") { if (vozNativa && vozNativa.id === e.id) { const v = vozNativa; vozNativa = null; v.res(e.ok ? "ok" : "error"); } }
     else if (e.t === "estado") pintarPreparacion();
+    else if (e.t === "aviso") toast(e.texto);
   };
   $("bInstalarVoz").onclick = () => Nativo.ajustesVoz();
   pintarPreparacion(); setInterval(() => { if (!document.hidden) pintarPreparacion(); }, 3000);

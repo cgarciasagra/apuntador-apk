@@ -53,6 +53,7 @@ object Dictador {
     private var inicioTurno = 0L
     private var oido = ""; private var oidoDesde = 0L; private var oidoFinal = false
     private var fallas = 0
+    private var dicho = ""; private var parcial = "" // todo lo oído en este turno
     private var fondo: AudioTrack? = null
     private var botones: MediaSession? = null
 
@@ -73,6 +74,7 @@ object Dictador {
         if (lineas.all { it.hecha }) { currentIndex = 0; lineas.forEach { it.hecha = false } }
         ctx.startForegroundService(Intent(ctx, Vivo::class.java))
         encenderFondo(); encenderBotones(); mic.abierto = true
+        if (cfg.optString("vozURI") == VozArgentina.ID) voz.argentina.preparar((lineas.drop(currentIndex) + lineas.take(currentIndex)).map { it.texto })
         pasar(Fase.ESPERANDO); mic.escuchar(true)
         h.removeCallbacks(tic); h.post(tic); burbuja?.mostrar()
     }
@@ -126,13 +128,13 @@ object Dictador {
         if (previo > 0) pitido(330, previo.toInt(), 0.025)
         h.postDelayed({
             if (id != turno) return@postDelayed
-            voz.hablar(limpiar(l.texto), cfg.optString("vozURI"), num("rate"), num("pitch"), num("volume")) { bien ->
+            voz.hablar(limpiar(l.texto), cfg.optString("vozURI"), num("rate"), num("pitch"), num("volume"), 2500) { bien ->
                 if (id != turno) return@hablar
-                if (!bien) { if (fallas++ < 1) dictar() else { aviso = "La voz de Android no respondió"; pausar() }; return@hablar }
+                if (!bien) { if (fallas++ < 1) dictar() else { aviso = "La voz no respondió"; pausar() }; return@hablar }
                 fallas = 0; abrirOido()
                 val ahora = elapsedRealtime(); val palabras = l.texto.split(Regex("\\s+")).size
                 val pausa = cfg.optDouble("pausa", 3.0).let { if (cfg.optBoolean("adaptar", true)) maxOf(it, 0.8 + palabras / 2.3) else it } + l.extra
-                inicioTurno = ahora; guarda = ahora + GUARDA_ECO; hasta = ahora + (pausa * 1000).toLong(); tope = hasta + 8000; ultimaVoz = 0
+                inicioTurno = ahora; guarda = ahora + GUARDA_ECO; hasta = ahora + (pausa * 1000).toLong(); tope = hasta + 8000; ultimaVoz = 0; dicho = ""; parcial = ""
                 pasar(Fase.TURNO)
             }
         }, previo)
@@ -148,7 +150,7 @@ object Dictador {
                 Fase.CUENTA -> if (ahora >= hasta) { if (--pitidos > 0) { pitido(if (pitidos == 1) 880 else 660); hasta = ahora + 1000 } else dictar() }
                 Fase.REGRABAR -> if (ahora >= hasta) dictar()
                 // Mientras se oiga hablar no avanza: quizá estés terminando la frase o por decir "va de nuevo"
-                Fase.TURNO -> if (ahora >= hasta && !mic.atrasado && (ahora - ultimaVoz > 1000 || ahora > tope)) {
+                Fase.TURNO -> if (!mic.atrasado && (terminoDeHablar(ahora) || ahora >= hasta && (ahora - ultimaVoz > 1000 || ahora > tope))) {
                     // Si no se te oyó decir nada, vuelve a dictar la misma frase (no cuenta como regrabación).
                     // Si otra app le quitó el micrófono no puede saberlo, y avanza como antes.
                     if (ultimaVoz < inicioTurno + 300 && !mic.silenciado) dictar()
@@ -164,6 +166,15 @@ object Dictador {
     }
 
     // ---------- oído ----------
+    /** Ya dijo casi toda la frase, llegó al final y se quedó callado: no hace falta esperar el resto de la pausa. */
+    private fun terminoDeHablar(ahora: Long): Boolean {
+        val l = lineas[currentIndex]
+        if (!cfg.optBoolean("avanzar", true) || ahora < guarda || ultimaVoz == 0L || ahora - ultimaVoz < ((cfg.optDouble("alTerminar", 1.5) + l.extra) * 1000).toLong()) return false
+        val frase = normal(l.texto).split(" ").filter { it.isNotEmpty() }; val oidas = normal("$dicho $parcial").split(" ").filter { it.isNotEmpty() && it != "unk" }
+        if (frase.isEmpty()) return false
+        val quedan = oidas.toMutableList(); val aciertos = frase.count { quedan.remove(it) }
+        return aciertos >= frase.size * 0.6 && oidas.takeLast(4).any { it in frase.takeLast(3) }
+    }
     private fun normal(t: String) = Normalizer.normalize(t.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").replace(Regex("[^a-z ]"), " ").replace(Regex(" +"), " ").trim()
     private val otraVez = Regex("(?:^| )(?:va|vas|ba) de ?nuevo$")
     private val inicio = Regex("(?:^| )punter[oa]s?(?: equis)? (?:comenzar|comienza|comience|empezar)$")
@@ -185,6 +196,7 @@ object Dictador {
                 val t = normal(e.getString("texto")); if (t.isNotEmpty()) ultimaVoz = elapsedRealtime()
                 if (t != oido) { oido = t; oidoDesde = elapsedRealtime() }
                 oidoFinal = e.getString("t") == "final" && t.isNotEmpty()
+                if (e.getString("t") == "final") { dicho += " $t"; parcial = "" } else parcial = t
             }
         }
     }
@@ -199,7 +211,7 @@ object Dictador {
     }
 
     // ---------- sonido ----------
-    private fun limpiar(t: String) = t.replace(Regex("[*#_~|<>\\[\\]]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]|[\\u2600-\\u27BF]|\\uFE0F|\\u200D"), " ").trim()
+    fun limpiar(t: String) = t.replace(Regex("[*#_~|<>\\[\\]]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]|[\\u2600-\\u27BF]|\\uFE0F|\\u200D"), " ").trim()
     private fun pista(m: ShortArray, vol: Float, repetir: Boolean) = AudioTrack.Builder()
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
         .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())

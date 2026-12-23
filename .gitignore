@@ -6,3 +6,5 @@ app/src/main/assets/modelo-es/
 *.keystore
 *.jks
 firma*
+app/libs/
+app/src/main/assets/voz-ar/

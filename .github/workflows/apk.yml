@@ -21,6 +21,15 @@ jobs:
         run: |
           curl -sSfLO https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip && unzip -q vosk-model-small-es-0.42.zip
           mv vosk-model-small-es-0.42 app/src/main/assets/modelo-es && echo es-0.42 > app/src/main/assets/modelo-es/uuid
+      - name: Voz argentina (Piper Daniela) y su motor
+        run: |
+          B=https://github.com/k2-fsa/sherpa-onnx/releases/download; mkdir -p app/libs
+          curl -sSfL $B/v1.12.20/sherpa-onnx-1.12.20.aar -o app/libs/sherpa-onnx.aar
+          echo "e3905b1258b577d8d374db798618602ceaaff5805cbf9b356ab25267cd98144d  app/libs/sherpa-onnx.aar" | sha256sum -c
+          curl -sSfL $B/tts-models/vits-piper-es_AR-daniela-high-int8.tar.bz2 | tar xj; D=vits-piper-es_AR-daniela-high-int8; V=app/src/main/assets/voz-ar
+          mkdir -p $V/espeak-ng-data/lang/roa; cp $D/es_AR-daniela-high.onnx $V/modelo.onnx; cp $D/tokens.txt $V/
+          for f in phondata phonindex phontab intonations es_dict; do cp $D/espeak-ng-data/$f $V/espeak-ng-data/; done
+          cp $D/espeak-ng-data/lang/roa/es $D/espeak-ng-data/lang/roa/es-419 $V/espeak-ng-data/lang/roa/; du -sh $V
       - run: gradle --no-daemon -q assembleRelease assembleDebug
         env: { FIRMA_CLAVE: "${{ secrets.FIRMA_CLAVE }}" }
       - run: mkdir salida && cp app/build/outputs/apk/completo/release/app-completo-release.apk salida/PunteroxCompleto.apk && cp app/build/outputs/apk/simple/release/app-simple-release.apk salida/PunteroxSimple.apk && ls -la salida
@@ -51,6 +60,6 @@ jobs:
       - name: Dejar APK y capturas en la rama descargas
         if: always() && github.ref == 'refs/heads/main'
         run: |
-          D=$(mktemp -d); cp salida/*.apk $D/ || true; cp -r capturas $D/ || true; rm -f $D/capturas/logcat.txt; cd $D
+          D=$(mktemp -d); for a in Completo Simple; do split -b 45M -d salida/Punterox$a.apk $D/Punterox$a.apk. ; done || true; sha256sum salida/*.apk > $D/sumas.txt || true; cp -r capturas $D/ || true; rm -f $D/capturas/logcat.txt; cd $D
           git init -q -b descargas; git config user.name ci; git config user.email ci@users.noreply.github.com; git add -A; git commit -qm "Compilación ${{ github.run_number }}"
           git push -q -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} descargas
