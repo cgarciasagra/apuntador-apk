@@ -70,7 +70,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;max-width:1500px;mar
 #lista .meta{display:flex;flex-wrap:wrap;gap:.1rem .9rem;font-size:.85rem;color:var(--tenue);margin-top:.15rem}
 #lista [data-e=dictando]{color:var(--ambar)} #lista [data-e=turno]{color:var(--celeste)}
 #lista [data-e=completada]{color:#86b8a0} #lista [data-e=regrabacion]{color:var(--coral)}
-#lista .acc{display:flex;gap:.3rem}
+#lista .acc{display:flex;flex-wrap:wrap;gap:.3rem}
 #lista .acc button{padding:.3rem .6rem;font-size:.875rem}
 #lista textarea{min-height:76px}
 .quitar{border:0;padding:0 .3rem;min-height:0;color:var(--ambar);text-decoration:underline;font-size:.85rem}
@@ -157,8 +157,8 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
     <textarea id="texto" spellcheck="true" placeholder="Pega aquí tu guion. Se divide solo en frases cortas."></textarea>
     <p class="ayuda">Escribe <code>[pausa 2]</code> dentro del guion para sumar 2 segundos después de esa frase.</p>
     <div class="division">
-      <div class="campo"><label for="maxPalabras">Máximo de palabras por frase <output data-de="maxPalabras"></output></label>
-        <input type="range" id="maxPalabras" data-cfg="maxPalabras" min="6" max="14" step="1"></div>
+      <div class="campo"><label for="maxPalabras">Largo de cada frase, en palabras <output data-de="maxPalabras"></output></label>
+        <input type="range" id="maxPalabras" data-cfg="maxPalabras" min="6" max="20" step="1"><p class="ayuda">Es una guía: si una idea necesita algunas palabras más, no la corta.</p></div>
       <button id="bDividir">Dividir en frases</button>
     </div>
     <p class="ayuda aviso" id="ayDividir" hidden>Cambiaste el guion, pero las frases de abajo tienen ediciones tuyas. Toca «Dividir en frases» para actualizarlas.</p>
@@ -279,7 +279,7 @@ const PREDET = {
   pausa: vozDeFabrica ? 5 : 3, adaptar: false, cuenta: true, despierto: true, previo: 0.2,
   vozCmd: vozDeFabrica, antieco: esAndroid ? "ignorar" : "suspender", brillo: 1, ocultar: false, pausaRepetir: 1, avanzar: true, alTerminar: 1.5, v: 1
 };
-const RANGOS = { maxPalabras: [6, 14], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], alTerminar: [.8, 4], brillo: [.25, 1] };
+const RANGOS = { maxPalabras: [6, 20], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], alTerminar: [.8, 4], brillo: [.25, 1] };
 const OPCIONES = { motor: ["sistema", "local"], antieco: ["suspender", "ignorar"], vozLocal: ["es-la|", "es-la|f2", "es|", "es|f2"] };
 if (esApp) Object.assign(PREDET, { maxPalabras: 12, adaptar: true, cuenta: false, v: 2 });
 let cfg = { ...PREDET };
@@ -330,70 +330,116 @@ function guardarYa() {
 function guardar() { clearTimeout(tGuardar); tGuardar = setTimeout(guardarYa, 250); }
 addEventListener("pagehide", guardarYa);
 
-/* ---------- 2. Segmentación ---------- */
+/* ---------- 2. Segmentación ----------
+   Primero el sentido, después el largo: una oración entera no se parte si entra (aunque se pase un poco);
+   si es larga se corta en comas o conectores, y nunca dentro de un número, una fecha, un nombre o un "de la…". */
 const contar = t => (t.match(/[\p{L}\p{N}][\p{L}\p{N}.,'’%-]*/gu) || []).length;
-const ABREV = /(?:^|\s)(?:sr|sra|srta|dr|dra|lic|ing|prof|av|ud|uds|etc|ej|p\.\s?ej|núm|nro|vs|aprox|tel|pág|ee|uu|[A-ZÁÉÍÓÚÑ])\.$/iu;
-const CONECTOR = /^(y|e|o|u|pero|porque|que|para|cuando|si|aunque|como|donde|mientras|sino|entonces|con|sin|por|en|desde|hasta|según|sobre)$/i;
-const COLGANTE = /^(el|la|los|las|un|una|unos|unas|de|del|al|a|en|con|por|para|sin|que|y|e|o|u|mi|tu|su|mis|tus|sus|no|se|me|te|le|lo|muy|más|es|son)$/i;
+const ABREV = /(?:^|\s)(?:sr|sra|srta|dr|dra|lic|ing|prof|arq|av|bv|ud|uds|ej|p\.\s?ej|núm|nro|n[°º]|art|inc|gral|cnel|sta|sto|depto|dpto|vs|aprox|tel|pág|ee|uu|[A-ZÁÉÍÓÚÑ])\.$/iu;
+const CONECTOR = /^(y|e|o|u|pero|porque|que|para|cuando|si|aunque|como|donde|mientras|sino|entonces|con|sin|por|en|desde|hasta|según|sobre|ni|pues|quien|quienes|cual|cuya|cuyo)$/i;
+// Palabras que piden lo que sigue: nunca se corta después de ellas
+const COLGANTE = /^(el|la|los|las|un|una|unos|unas|de|del|al|a|ante|bajo|contra|en|entre|con|por|para|sin|sobre|según|desde|hasta|hacia|tras|que|y|e|o|u|ni|si|pero|porque|como|cuando|donde|mientras|aunque|sino|mi|tu|su|mis|tus|sus|nuestro|nuestra|nuestros|nuestras|este|esta|estos|estas|ese|esa|esos|esas|aquel|aquella|cada|todo|toda|todos|todas|otro|otra|otros|otras|algún|alguna|ningún|ninguna|no|se|me|te|le|les|lo|nos|muy|más|menos|tan|casi|es|son|era|fue|ser|está|están|ha|han|he|hay|va|van|voy|vas|vamos|puede|pueden|qué|cuál|cómo|cuánto|quién|san|santa|gran|buen|mal|primer|tercer)$/i;
+const NUMERO = /^(\p{Sc}|us\$|u\$s|usd|ars)$|^[^\p{L}]*\d|^(cero|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\p{L}+|veinte|veinti\p{L}+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|\p{L}*cient[oa]s|quinient[oa]s|mil|mill[oó]n|millones|billones|billón|medi[oa])$/iu;
+const TERMINA = /[.!?…]["»”’)\]]*$/;
 
 function oraciones(par) {
   const out = []; let ini = 0;
   const re = /(?:[.!?…]+)["»”’)\]]*(?=\s|$)/gu; let m;
   while ((m = re.exec(par))) {
-    const fin = m.index + m[0].length, trozo = par.slice(ini, fin);
-    if (m[0][0] === "." && m[0].length === 1 && ABREV.test(trozo) && fin < par.length) continue;
-    if (/^\s+\p{Ll}/u.test(par.slice(fin)) && /^[.…]/.test(m[0])) continue; // "bueno... entonces"
+    const fin = m.index + m[0].length, trozo = par.slice(ini, fin), resto = par.slice(fin), punto = m[0] === ".";
+    if (punto && resto && (ABREV.test(trozo) || /^\s*\d{1,2}\.$/.test(trozo))) continue; // "Dr. Pérez", "1. Buscá…"
+    if (/^\s+\p{Ll}/u.test(resto) && /^[.…]/.test(m[0])) continue; // "bueno... entonces", "20 hs. en"
     out.push(trozo.trim()); ini = fin;
   }
   const resto = par.slice(ini).trim(); if (resto) out.push(resto);
   return out;
 }
-function partir(orac, max) { // busca los cortes más naturales sin superar el máximo
+function partir(orac, max) {
   const toks = [];
   for (const t of orac.split(/\s+/)) {
     if (!t) continue;
-    if (!/[\p{L}\p{N}]/u.test(t) && toks.length) toks[toks.length - 1] += " " + t; else toks.push(t);
+    if (!/[\p{L}\p{N}$€%]/u.test(t) && toks.length) toks[toks.length - 1] += " " + t; else toks.push(t);
   }
-  const n = toks.length;
+  const n = toks.length, tope = Math.round(max * 1.5);
   if (n <= max) return [toks.join(" ")];
-  const ideal = n / Math.ceil(n / max), limpio = s => s.replace(/[^\p{L}]/gu, "");
-  const corte = i => {
+  const limpio = s => s.replace(/[^\p{L}]/gu, ""), cierra = s => /[,;:)\]»”—–]$/.test(s);
+  const NUNCA = 500;
+  const corte = i => { // qué tan malo es cortar antes de la palabra i
     if (i === n) return 0;
-    const a = toks[i - 1], b = toks[i];
-    if (/[,;:)\]»”—–]$/.test(a)) return 3;
+    const a = toks[i - 1], b = toks[i], la = limpio(a), lb = limpio(b);
+    if (/\.$/.test(a) && /^\p{Ll}/u.test(b)) return 45; // abreviatura: "20 hs. en la calle"
+    if (/[.!?…;:]["»”)]*$/.test(a) || /[—–]$/.test(a)) return 0;
+    const porCiento = /^ciento$/i.test(la) && /^por$/i.test(toks[i - 2] || "");
+    if (cierra(a)) { // coma; en una enumeración ("Boca, River y Racing") se corta solo si no hay algo mejor
+      const enLista = toks.slice(i, i + 2).some(cierra) || /^[yeou]$/i.test(toks[i + 1] || "");
+      return enLista ? 14 : 2;
+    }
     if (/^[(¿¡«“—–]/.test(b)) return 4;
-    if (COLGANTE.test(limpio(a))) return 70;
-    if (CONECTOR.test(limpio(b))) return 9;
-    return 26;
+    if (NUMERO.test(a) && !porCiento && !/%$/.test(a) || COLGANTE.test(la)) return NUNCA; // "2,4 | por ciento", "3 | goles", "de | la"
+    if (/^\p{Lu}/u.test(la) && /^\p{Lu}/u.test(lb)) return NUNCA; // "Banco | Central"
+    if (/^(de|del)$/i.test(lb)) return 200; // "15 de marzo | de 2027", "presencia | del gobernador"
+    if (/^por$/i.test(lb) && /^ciento/i.test(toks[i + 1] || "")) return NUNCA;
+    if (NUMERO.test(b)) return 120;
+    if (CONECTOR.test(lb)) return /^(y|e|o|u|pero|porque|aunque|cuando|mientras|sino|para|que|si|donde)$/i.test(lb) ? 30 : 45;
+    return 110;
   };
+  const largo = L => L <= max ? 0 : L <= tope ? (L - max) * 5 : (tope - max) * 5 + (L - tope) * 40;
   const costo = Array(n + 1).fill(Infinity), de = Array(n + 1).fill(0); costo[0] = 0;
-  for (let i = 1; i <= n; i++) for (let j = Math.max(0, i - max); j < i; j++) {
-    const L = i - j, c = costo[j] + corte(i) + 6 + .6 * (L - ideal) ** 2 + (L < 3 ? 30 : 0);
+  for (let i = 1; i <= n; i++) for (let j = Math.max(0, i - max * 3); j < i; j++) {
+    const L = i - j, c = costo[j] + corte(i) + largo(L) + 8 + (L < 4 && n > 4 ? (4 - L) * 12 : 0);
     if (c < costo[i]) { costo[i] = c; de[i] = j; }
   }
   const out = []; for (let i = n; i > 0; i = de[i]) out.unshift(toks.slice(de[i], i).join(" "));
   return out;
 }
+/* Un renglón cortado a la mitad (texto copiado de un archivo o PDF) se une con el que sigue. */
+function parrafos(texto) {
+  const out = [];
+  for (const r of texto.replace(/\r/g, "").split("\n")) {
+    const l = r.trim(), a = out.length - 1, prev = a >= 0 ? out[a] : "";
+    const sigue = prev && l && !TERMINA.test(prev) && !/\]$/.test(prev) && (/^\p{Ll}/u.test(l) || /^\d/.test(l) && !/^\d{1,2}[.)]\s/.test(l) && !/:$/.test(prev) || /,$/.test(prev) || COLGANTE.test((prev.match(/[\p{L}]+$/u) || [""])[0]));
+    if (sigue) out[a] += " " + l; else out.push(l);
+  }
+  return out.filter(Boolean);
+}
 function segmentar(texto, max) {
   const out = [];
-  for (const par of texto.replace(/\r/g, "").split(/\n+/)) {
+  for (const par of parrafos(texto)) {
     for (const trozo of par.split(/(\[pausa\s*[\d.,]*\s*s?\])/i)) {
       const p = /^\[pausa\s*([\d.,]*)\s*s?\]$/i.exec(trozo);
       if (p) { if (out.length) out[out.length - 1].extra = acotar(out[out.length - 1].extra + (parseFloat(p[1].replace(",", ".")) || 1), 0, 30); continue; }
       const fs = [];
-      for (const o of oraciones(trozo.replace(/\s+/g, " ").trim())) for (const f of partir(o, max)) {
-        const a = fs.length - 1; // con límites amplios, une las frases muy cortas a su vecina para que no quede cortado
-        if (max >= 10 && a >= 0 && Math.min(contar(fs[a]), contar(f)) < 6 && contar(fs[a]) + contar(f) <= max) fs[a] += " " + f; else fs.push(f);
+      for (const o of oraciones(trozo.replace(/\s+/g, " ").trim())) {
+        const ps = partir(o, max), a = fs.length - 1;
+        // Junta oraciones cortas completas; nunca pega el final de una idea con el comienzo de otra a medias
+        if (max >= 10 && a >= 0 && ps.length === 1 && Math.min(contar(fs[a]), contar(o)) < 6 && contar(fs[a]) + contar(o) <= max) fs[a] += " " + ps[0]; else fs.push(...ps);
       }
-      {
-        for (const f of fs) {
-          if (/[\p{L}\p{N}]/u.test(f)) out.push(nuevaLinea(f));
-          else if (out.length) out[out.length - 1].text += " " + f;
-        }
+      for (const f of fs) {
+        if (/[\p{L}\p{N}]/u.test(f)) out.push(nuevaLinea(f));
+        else if (out.length) out[out.length - 1].text += " " + f;
       }
     }
   }
   return out;
+}
+/* Lo que recibe la voz. Una frase que continúa lleva coma, para que no suene a punto final,
+   y la segunda mitad de una pregunta se sigue entonando como pregunta. */
+function leerBien(t) { // cómo se dice en voz alta en Argentina: "$" son pesos
+  const N = "((?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,\\d+)?)", M = "((?:\\s+mil)?\\s+(?:millones|mill[oó]n|billones|bill[oó]n)|\\s+mil)?";
+  const plata = nombre => (_, n, m = "") => { const redondo = /ill/.test(m) || !m && /^\d+(\.000){2,}$/.test(n); return `${n}${m} ${redondo ? "de " : ""}${n === "1" && !m ? nombre.replace(/(o)s$|es$/, "$1") : nombre}`; };
+  return t
+    .replace(new RegExp(`(?:US\\$|U\\$S|USD|U\\$D)\\s*${N}${M}(?:\\s+(?:de\\s+)?d[oó]lares)?`, "gi"), plata("dólares"))
+    .replace(new RegExp(`\\$\\s*${N}${M}(?:\\s+(?:de\\s+)?pesos)?`, "gi"), plata("pesos"))
+    .replace(/(\d)\s*(?:hs|hrs)\b\.?(?=(\s+\p{Lu}|\s*$)?)/gu, (_, d, fin) => d + " horas" + (fin !== undefined && /\.$/.test(_) ? "." : ""))
+    .replace(/km\/h\b/gi, "kilómetros por hora").replace(/(\d)\s*km\b\.?/gi, "$1 kilómetros").replace(/(\d)\s*kg\b\.?/gi, "$1 kilos").replace(/\b1[°º](?=\s+de\b)/g, "primero")
+    .replace(/\b(\d{1,3}) mil (\d{3})\b/g, "$1.$2").replace(/\b(\d{1,3}) mil\b(?!\s+mill)/g, "$1.000");
+}
+function textoVoz(ls, i) {
+  let abre = "";
+  for (let j = 0; j < i; j++) for (const c of ls[j].text) if (c === "¿" || c === "¡") abre = c; else if (/[?!.]/.test(c)) abre = "";
+  let t = ls[i].text.trim();
+  if (abre && !/^[¿¡]/.test(t)) t = abre + t;
+  if (!/[.,;:!?…]["»”’)\]]*$/.test(t)) t += ls[i + 1] && /^[^\p{L}\p{N}]*[\p{Ll}\p{N}]/u.test(ls[i + 1].text) ? "," : ".";
+  return leerBien(t);
 }
 
 /* ---------- 3. Audio y voces ---------- */
@@ -844,6 +890,7 @@ function pintarLista() {
       cuerpo.append(elem("p", { className: "frase", textContent: l.text }), meta);
       acc.append(
         elem("button", { disabled: nativo.activo, textContent: "Editar", onclick: () => { editando = i; pintarLista(); } }),
+        ...(lineas[i + 1] ? [elem("button", { disabled: nativo.activo, textContent: "Unir", title: "Unir con la frase siguiente", onclick: () => conDeshacer("Frases unidas.", () => { const s = lineas.splice(i + 1, 1)[0]; l.text += " " + s.text; l.extra = s.extra; l.done = false; tocado = true; if (currentIndex > i) currentIndex--; }) })] : []),
         elem("button", { disabled: nativo.activo, textContent: "+1 s", title: "Sumar 1 s de pausa después de esta frase", onclick: () => { l.extra = Math.min(30, l.extra + 1); tocado = true; guardar(); pintarTodo(); } }),
         elem("button", { disabled: nativo.activo, textContent: "Borrar", onclick: () => conDeshacer("Frase borrada.", () => { lineas.splice(i, 1); tocado = true; if (i < currentIndex) currentIndex--; currentIndex = acotar(currentIndex, 0, Math.max(0, lineas.length - 1)); }) }));
     }
@@ -881,7 +928,7 @@ function pintarCamara() {
   $("camara").style.setProperty("--brillo", cfg.brillo);
   pintarMic();
 }
-const FORMATO = { maxPalabras: v => v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", alTerminar: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
+const FORMATO = { maxPalabras: v => "unas " + v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", alTerminar: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
 function pintarAjustes() {
   for (const e of document.querySelectorAll("[data-cfg]")) { const v = cfg[e.dataset.cfg]; if (e.type === "checkbox") e.checked = v; else e.value = v; }
   for (const o of document.querySelectorAll("[data-de]")) o.textContent = FORMATO[o.dataset.de](cfg[o.dataset.de]);
@@ -903,7 +950,7 @@ function activarPunterox() {
   const falta = !nativo.mic ? "el micrófono" : !nativo.accesible ? (nativo.completo ? "el servicio de accesibilidad" : "mostrar sobre otras apps") : !nativo.voces ? "la voz en español" : "";
   if (falta) { $("prep").scrollIntoView({ block: "start" }); toast(`Falta activar ${falta}.`); return; }
   const v = vozActual(); guardarYa(); clearTimeout(tPreparar); preparado = "";
-  Nativo.armar(JSON.stringify({ lineas, currentIndex, cfg: { ...cfg, vozURI: v ? v.voiceURI : "" } }));
+  Nativo.armar(JSON.stringify({ lineas: lineas.map((l, i) => ({ ...l, voz: textoVoz(lineas, i) })), currentIndex, cfg: { ...cfg, vozURI: v ? v.voiceURI : "" } }));
   toast(nativo.completo ? "Punterox está activo. Abre tu cámara, empieza a grabar y di «Punterox, comenzar»." : "Punterox está activo. Abre tu cámara, empieza a grabar y toca «Comenzar» en la burbuja o di «Punterox, comenzar».", "Abrir cámara", () => Nativo.abrirCamara(), 15000);
 }
 function leerNativo() {
@@ -994,7 +1041,7 @@ $("bBorrarGuion").onclick = () => {
 const VOZ_AR = "punterox-ar"; let tPreparar = 0, preparado = "[]";
 function prepararVoz() {
   if (!esApp || nativo.activo) return;
-  const v = vozActual(), t = v && v.voiceURI === VOZ_AR ? JSON.stringify(lineas.map(l => l.text)) : "[]";
+  const v = vozActual(), t = v && v.voiceURI === VOZ_AR ? JSON.stringify(lineas.map((l, i) => textoVoz(lineas, i))) : "[]";
   if (t === preparado) return;
   clearTimeout(tPreparar); tPreparar = setTimeout(() => { preparado = t; Nativo.preparar(t); }, 1200);
 }
@@ -1116,6 +1163,13 @@ try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d) {
   if (vieja) { Object.assign(cfg, { maxPalabras: 12, pausa: 3, adaptar: true, cuenta: false, motor: "sistema", v: 2 }); if (!tocado) { lineas = segmentar(guion, 12); currentIndex = 0; } }
 } } catch (e) {}
 try { const b = JSON.parse(localStorage.getItem(CLAVE_BIB)); if (b && Array.isArray(b.lista)) biblio = { actual: String(b.actual || ""), lista: b.lista.filter(g => g && g.id && typeof g.guion === "string" && Array.isArray(g.lineas)) }; } catch (e) {}
+const REGLAS = 2;
+if (biblio.reglas !== REGLAS && !primeraVez) {
+  const rehacer = g => { const m = new Map(g.lineas.map(l => [l.text, l])), s = g.lineas[g.currentIndex]?.text; if (g.tocado || !g.guion.trim()) return g; const ls = segmentar(g.guion, cfg.maxPalabras).map(l => m.get(l.text) || l); return { ...g, lineas: ls, currentIndex: Math.max(0, ls.findIndex(l => l.text === s)) }; };
+  biblio.lista = biblio.lista.map(rehacer); ({ lineas, currentIndex } = rehacer({ guion, lineas, currentIndex, tocado }));
+  if (tocado) setTimeout(() => toast("Ahora las frases se cortan mejor. Toca «Dividir en frases» para actualizar este guion.", "Cerrar", () => {}, 12000));
+}
+biblio.reglas = REGLAS;
 if (primeraVez && !guion && !lineas.length) {
   guion = "¿Sabías que casi nadie termina de ver tus Reels? Y no es por el algoritmo.\nEs porque miras el guion en vez de mirar a la cámara. Hoy te muestro cómo grabo de corrido, con un auricular en el oído y la vista siempre al frente.\nEscucho una frase, la repito y sigo con la próxima. ¿Te equivocaste? Se repite esa frase y nada más.";
   lineas = segmentar(guion, cfg.maxPalabras);

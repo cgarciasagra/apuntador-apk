@@ -28,7 +28,7 @@ import kotlin.random.Random
 @SuppressLint("StaticFieldLeak")
 object Dictador {
     enum class Fase { APAGADO, ESPERANDO, CUENTA, DICTANDO, TURNO, REGRABAR, PAUSADO, TERMINADO }
-    class Linea(val texto: String, val extra: Double, var retakesForCurrentLine: Int, var hecha: Boolean)
+    class Linea(val texto: String, val voz: String, val extra: Double, var retakesForCurrentLine: Int, var hecha: Boolean)
     private const val GUARDA_ECO = 1500L
 
     private lateinit var ctx: Context
@@ -69,12 +69,12 @@ object Dictador {
     // ---------- órdenes ----------
     fun armar(datos: JSONObject) {
         val a = datos.getJSONArray("lineas")
-        lineas = List(a.length()) { a.getJSONObject(it).run { Linea(getString("text"), optDouble("extra", 0.0), optInt("retakesForCurrentLine"), optBoolean("done")) } }
+        lineas = List(a.length()) { a.getJSONObject(it).run { Linea(getString("text"), optString("voz", getString("text")), optDouble("extra", 0.0), optInt("retakesForCurrentLine"), optBoolean("done")) } }
         currentIndex = datos.optInt("currentIndex").coerceIn(0, lineas.size - 1); cfg = datos.getJSONObject("cfg"); aviso = ""; fallas = 0
         if (lineas.all { it.hecha }) { currentIndex = 0; lineas.forEach { it.hecha = false } }
         ctx.startForegroundService(Intent(ctx, Vivo::class.java))
         encenderFondo(); encenderBotones(); mic.abierto = true
-        if (cfg.optString("vozURI") == VozArgentina.ID) voz.argentina.preparar((lineas.drop(currentIndex) + lineas.take(currentIndex)).map { it.texto })
+        if (cfg.optString("vozURI") == VozArgentina.ID) voz.argentina.preparar((lineas.drop(currentIndex) + lineas.take(currentIndex)).map { it.voz })
         pasar(Fase.ESPERANDO); mic.escuchar(true)
         h.removeCallbacks(tic); h.post(tic); burbuja?.mostrar()
     }
@@ -128,7 +128,7 @@ object Dictador {
         if (previo > 0) pitido(330, previo.toInt(), 0.025)
         h.postDelayed({
             if (id != turno) return@postDelayed
-            voz.hablar(limpiar(l.texto), cfg.optString("vozURI"), num("rate"), num("pitch"), num("volume"), 2500) { bien ->
+            voz.hablar(limpiar(l.voz), cfg.optString("vozURI"), num("rate"), num("pitch"), num("volume"), 2500) { bien ->
                 if (id != turno) return@hablar
                 if (!bien) { if (fallas++ < 1) dictar() else { aviso = "La voz no respondió"; pausar() }; return@hablar }
                 fallas = 0; abrirOido()
