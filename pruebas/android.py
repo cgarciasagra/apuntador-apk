@@ -19,7 +19,9 @@ L1, L2M, L2, L3 = pcm("Sabías que casi nadie termina de ver tus videos."), pcm(
 # los archivos finales, tal como los va a instalar el usuario: solos, junto a la versión vieja y encima de sí mismos
 for a, q in (("PunteroxCompleto", "ar.punterox.voz"), ("PunteroxSimple", "ar.punterox.simple")):
     for i in (1, 2): x = adb("install", "-r", f"salida/{a}.apk"); ok(f"se instala {a} ({i})", "Success" in x, x)
-    adb("shell", "am", "start", "-W", "-n", q + "/ar.apuntador.oido.MainActivity"); time.sleep(12); ok(f"abre {a}", bool(adb("shell", "pidof", q))); foto("0-" + a); adb("uninstall", q)
+    adb("logcat", "-c"); print(adb("shell", "am", "start", "-W", "-n", q + "/ar.apuntador.oido.MainActivity")); time.sleep(12); vivo = bool(adb("shell", "pidof", q))
+    if not vivo: print("POR QUÉ SE CERRÓ:\n" + "\n".join([l for l in adb("logcat", "-d").splitlines() if q in l or "AndroidRuntime" in l or "DEBUG" in l or "lowmemory" in l][-50:])); adb("shell", "am", "start", "-W", "-n", q + "/ar.apuntador.oido.MainActivity"); time.sleep(12); print("segundo intento:", bool(adb("shell", "pidof", q)))
+    ok(f"abre {a}", vivo); foto("0-" + a); adb("uninstall", q)
 S = "ar.punterox.simple"; print(adb("install", "-r", "app/build/outputs/apk/simple/debug/app-simple-debug.apk"))
 for x in ("RECORD_AUDIO", "POST_NOTIFICATIONS"): adb("shell", "pm", "grant", S, "android.permission." + x)
 adb("shell", "appops", "set", S, "SYSTEM_ALERT_WINDOW", "allow"); print(adb("install", "-r", "app/build/outputs/apk/completo/debug/app-completo-debug.apk"))
@@ -85,7 +87,7 @@ try:
     adb("shell", "am", "start", "-n", ACT); time.sleep(3); ok("el editor muestra los contadores", js("lineas[0].retakesForCurrentLine") == 1); foto("8-vuelta")
     js("Nativo.apagar()"); time.sleep(1); ok("se apaga", js(P + ".activo") is False)
     # ---- modo pantalla: franja sobre la cámara, que sigue la lectura
-    adb("shell", "cmd overlay enable com.android.internal.display.cutout.emulation.hole"); time.sleep(4)
+    adb("shell", "cmd overlay enable com.android.internal.display.cutout.emulation.hole"); time.sleep(5); adb("shell", "am", "start", "-W", "-n", ACT); time.sleep(5); ws = conectar(); ok("pantalla: app lista", espera(P + ".modelo&&" + P + ".accesible", 40), est())
     G = "Sabías que casi nadie termina de ver tus videos. La inflación del mes fue del 2,4 por ciento según el informe oficial. Hoy te muestro cómo grabo todo de corrido y sin olvidarme nada."
     js(f"cfg.modo='franja';guion={json.dumps(G)};lineas=segmentar(guion,12);currentIndex=0;guardarYa();pintarTodo()"); print("frases:", js("JSON.stringify(lineas.map(l=>l.text))"))
     js("activarPunterox()"); ok("pantalla: arranca leyendo, sin esperar orden", fase("LEYENDO", 15), est()); time.sleep(2)
