@@ -36,21 +36,27 @@ class Lector(lineas: List<String>) {
 
     fun oir(texto: String, final: Boolean) {
         val ws = normal(texto).split(" ").filter { it.isNotEmpty() && it != "unk" }
-        var p = base
-        for (w in ws) {
+        var p = base; val calzo = BooleanArray(ws.size)
+        for ((q, w) in ws.withIndex()) {
             var i = p; var k = 0
             while (i < palabras.size && k < VENTANA) {
                 val n = palabras[i].norma
-                if (n.isNotEmpty()) { if (n == w && (k <= 1 || k <= 3 && w.length >= 4 || w.length >= 6)) { p = i + 1; break }; k++ }
+                if (n.isNotEmpty()) { if (n == w && (k <= 1 || k <= 3 && w.length >= 5 || w.length >= 6)) { p = i + 1; calzo[q] = true; break }; k++ }
                 i++
             }
         }
-        // Releyó o salteó un tramo: las últimas palabras seguidas calzan en otro lugar cercano
-        val cola = ws.takeLast(4)
-        if (cola.size == 4 && cola.sumOf { it.length } >= 14) {
+        // Releyó o salteó un tramo: lo último que dijo calza mejor en otro lugar cercano, aunque falte alguna palabra
+        val cola = ws.takeLast(5)
+        if (cola.size >= 4 && calzo.takeLast(5).count { it } < 3) {
             val reales = palabras.indices.filter { palabras[it].norma.isNotEmpty() }
-            val fines = (0..reales.size - 4).filter { s -> (0..3).all { palabras[reales[s + it]].norma == cola[it] } }.map { reales[it + 3] + 1 }
-            fines.minByOrNull { kotlin.math.abs(it - p) }?.let { if (kotlin.math.abs(it - p) in 1..80) p = it }
+            var mejor = 0; var donde = -1
+            for (s in reales.indices) {
+                var x = s; var n = 0; var letras = 0; var ult = -1
+                for (w in cola) { val t = (x until minOf(x + 3, reales.size)).firstOrNull { palabras[reales[it]].norma == w } ?: continue; n++; letras += w.length; ult = reales[t]; x = t + 1 }
+                val d = kotlin.math.abs(ult + 1 - p)
+                if (n >= 4 && letras >= 10 && d <= 80 && (n > mejor || n == mejor && d < kotlin.math.abs(donde - p))) { mejor = n; donde = ult + 1 }
+            }
+            if (donde >= 0) p = donde
         }
         pos = p; if (final) base = p
     }

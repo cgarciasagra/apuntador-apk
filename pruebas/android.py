@@ -20,7 +20,7 @@ L1, L2M, L2, L3 = pcm("Sabías que casi nadie termina de ver tus videos."), pcm(
 for a, q in (("PunteroxCompleto", "ar.punterox.voz"), ("PunteroxSimple", "ar.punterox.simple")):
     for i in (1, 2): x = adb("install", "-r", f"salida/{a}.apk"); ok(f"se instala {a} ({i})", "Success" in x, x)
     adb("logcat", "-c"); print(adb("shell", "am", "start", "-W", "-n", q + "/ar.apuntador.oido.MainActivity")); time.sleep(12); vivo = bool(adb("shell", "pidof", q))
-    if not vivo: print("POR QUÉ SE CERRÓ:\n" + "\n".join([l for l in adb("logcat", "-d").splitlines() if q in l or "AndroidRuntime" in l or "DEBUG" in l or "lowmemory" in l][-50:])); adb("shell", "am", "start", "-W", "-n", q + "/ar.apuntador.oido.MainActivity"); time.sleep(12); print("segundo intento:", bool(adb("shell", "pidof", q)))
+    if not vivo: externo = bool(re.search(re.escape(q) + r".*in dying proc com\.google", adb("logcat", "-d"))); print("POR QUÉ SE CERRÓ:\n" + "\n".join([l for l in adb("logcat", "-d").splitlines() if q in l or "AndroidRuntime" in l or "DEBUG" in l or "lowmemory" in l][-50:])); adb("shell", "am", "start", "-W", "-n", q + "/ar.apuntador.oido.MainActivity"); time.sleep(12); vivo = externo and bool(adb("shell", "pidof", q)); print("lo cerró Android al actualizar los servicios de Google:", externo, "- segundo intento:", vivo)
     ok(f"abre {a}", vivo); foto("0-" + a); adb("uninstall", q)
 S = "ar.punterox.simple"; print(adb("install", "-r", "app/build/outputs/apk/simple/debug/app-simple-debug.apk"))
 for x in ("RECORD_AUDIO", "POST_NOTIFICATIONS"): adb("shell", "pm", "grant", S, "android.permission." + x)
@@ -104,7 +104,7 @@ try:
     adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(3); js("Nativo.apagar()"); time.sleep(1); ok("pantalla: se apaga", js(P + ".progreso.cartel") == "", est())
     # pantalla completa, a velocidad fija y con ideas clave
     adb("shell", "am", "start", "-n", ACT); time.sleep(3); js("cfg.modo='completa';currentIndex=0;lineas.forEach(l=>{l.done=false;l.retakesForCurrentLine=0});guardarYa();pintarTodo()"); foto("25-inicio-completa"); js("activarPunterox()"); fase("LEYENDO", 15); time.sleep(2); foto("26-completa")
-    js(f'Nativo.inyectar("{L1}")'); ok("completa: avanza con la voz", espera(ix + "==1", 20), est()); time.sleep(1); foto("27-completa-avance"); adb("shell", "input", "tap", "270", "300"); time.sleep(1); ok("completa: tocar pasa de frase", js(ix) == 2, est()); js("Nativo.apagar()"); time.sleep(1)
+    js(f'Nativo.inyectar("{L1}")'); ok("completa: avanza con la voz", espera(ix + "==1", 20), est()); time.sleep(1); foto("27-completa-avance"); adb("emu", "rotate"); time.sleep(4); foto("27b-completa-horizontal"); print("horizontal", est()); [(adb("emu", "rotate"), time.sleep(2)) for _ in range(3)]; time.sleep(2); adb("shell", "input", "tap", "270", "300"); time.sleep(1); ok("completa: tocar pasa de frase", js(ix) == 2, est()); js("Nativo.apagar()"); time.sleep(1)
     js("cfg.avance='auto';cfg.ideas=true;cfg.ppm=200;currentIndex=0;guardarYa();pintarTodo();activarPunterox()"); fase("LEYENDO", 15); time.sleep(1); foto("28-completa-ideas"); ok("completa: a velocidad fija llega al final sola", fase("TERMINADO", 40), est()); js("Nativo.apagar()"); time.sleep(1)
     js("cfg.avance='voz';cfg.ideas=false;cfg.modo='oido';guion='Sabías que casi nadie termina de ver tus Reels? Hoy te cuento cómo lo resolví yo solo, con mi celular y sin equipo.';lineas=segmentar(guion,12);currentIndex=0;guardarYa();pintarTodo()")
     # voz argentina incluida, y avance apenas termina de hablar
