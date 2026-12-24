@@ -1,0 +1,2 @@
+f4aa527560915c6dd44894a04fae2e8d30000b315ddfdb4cb1028a122424ed30  salida/PunteroxCompleto.apk
+b504beb5a874d54004434799d75a0990aa705296ddb9b1629c38f93d6c097d1b  salida/PunteroxSimple.apk
