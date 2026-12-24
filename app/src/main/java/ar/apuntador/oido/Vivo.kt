@@ -17,7 +17,7 @@ class Vivo : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("activo", "Punterox activo", NotificationManager.IMPORTANCE_LOW))
         val abrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val cerrar = PendingIntent.getService(this, 1, Intent(this, Vivo::class.java).setAction("cerrar"), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, "activo").setSmallIcon(R.drawable.icono).setContentTitle("Punterox está activo").setContentText("Di «Punterox, comenzar» para que te dicte.")
+        val n = Notification.Builder(this, "activo").setSmallIcon(R.drawable.icono).setContentTitle("Punterox está activo").setContentText(if (Dictador.enPantalla) "Sigue tu lectura en pantalla." else "Di «Punterox, comenzar» para que te dicte.")
             .setContentIntent(abrir).setOngoing(true).addAction(Notification.Action.Builder(null, "Cerrar", cerrar).build()).build()
         if (Build.VERSION.SDK_INT >= 30) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(1, n)
         if (!Dictador.activo) stopSelf()

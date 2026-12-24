@@ -30,7 +30,7 @@ jobs:
           mkdir -p $V/espeak-ng-data/lang/roa; cp $D/es_AR-daniela-high.onnx $V/modelo.onnx; cp $D/tokens.txt $V/
           for f in phondata phonindex phontab intonations es_dict; do cp $D/espeak-ng-data/$f $V/espeak-ng-data/; done
           cp $D/espeak-ng-data/lang/roa/es $D/espeak-ng-data/lang/roa/es-419 $V/espeak-ng-data/lang/roa/; du -sh $V
-      - run: gradle --no-daemon -q assembleRelease assembleDebug
+      - run: gradle --no-daemon -q assembleRelease assembleDebug testCompletoDebugUnitTest
         env: { FIRMA_CLAVE: "${{ secrets.FIRMA_CLAVE }}" }
       - run: mkdir salida && cp app/build/outputs/apk/completo/release/app-completo-release.apk salida/PunteroxCompleto.apk && cp app/build/outputs/apk/simple/release/app-simple-release.apk salida/PunteroxSimple.apk && ls -la salida
       - uses: actions/upload-artifact@v4

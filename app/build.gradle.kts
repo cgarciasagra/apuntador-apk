@@ -4,7 +4,7 @@ android {
     compileSdk = 35
     defaultConfig {
         minSdk = 26; targetSdk = 34
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt(); versionName = "2.1.$versionCode"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt(); versionName = "2.2.$versionCode"
     }
     // La clave de firma no está en el repositorio: GitHub la entrega como secreto al compilar
     val clave = System.getenv("FIRMA_CLAVE") ?: ""
@@ -30,5 +30,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    testImplementation("junit:junit:4.13.2")
     implementation(files("libs/sherpa-onnx.aar"))
 }

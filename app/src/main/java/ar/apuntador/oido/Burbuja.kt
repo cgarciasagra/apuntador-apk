@@ -22,6 +22,9 @@ class Burbuja(private val ctx: Context, private val tipo: Int) {
     private val pinta: () -> Unit = { pintar() }
 
     init { Dictador.oyentes.add(pinta) }
+    private val cartel = Cartel(ctx, tipo)
+    fun seguir() = cartel.seguir()
+    fun lugar() = if (cartel.visible) cartel.lugar() else ""
     fun cerrar() { Dictador.oyentes.remove(pinta); ocultar() }
 
     private fun dp(n: Int) = (n * ctx.resources.displayMetrics.density).toInt()
@@ -32,6 +35,8 @@ class Burbuja(private val ctx: Context, private val tipo: Int) {
     }
 
     fun mostrar() {
+        if (Dictador.enPantalla) { quitar(); cartel.mostrar(); return }
+        cartel.ocultar()
         if (burbuja != null) return pintar()
         val p = WindowManager.LayoutParams(-2, -2, tipo, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
             .apply { gravity = Gravity.TOP or Gravity.START; x = dp(12); y = dp(90) }
@@ -47,7 +52,8 @@ class Burbuja(private val ctx: Context, private val tipo: Int) {
         arrastrar(caja, listOf(principal, estado), p)
         ctx.getSystemService(WindowManager::class.java).addView(caja, p); burbuja = caja; pintar()
     }
-    fun ocultar() { burbuja?.let { try { ctx.getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }; burbuja = null }
+    fun ocultar() { cartel.ocultar(); quitar() }
+    private fun quitar() { burbuja?.let { try { ctx.getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }; burbuja = null }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun arrastrar(caja: View, zonas: List<View>, p: WindowManager.LayoutParams) = zonas.forEach { z ->
@@ -66,6 +72,7 @@ class Burbuja(private val ctx: Context, private val tipo: Int) {
     }
 
     private fun pintar() {
+        if (cartel.visible) return cartel.pintar()
         val b = burbuja ?: return; val f = Dictador.fase
         val c = Color.parseColor(when (f) { Fase.DICTANDO, Fase.CUENTA -> "#F0A93B"; Fase.TURNO -> "#6CC4E8"; Fase.REGRABAR -> "#FF7A66"; Fase.TERMINADO -> "#86B8A0"; else -> "#94A1B1" })
         b.background = fondo(Color.argb(215, 0, 0, 0), c, 14)

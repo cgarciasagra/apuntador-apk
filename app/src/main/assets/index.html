@@ -110,7 +110,8 @@ kbd{font:inherit;font-size:.8em;opacity:.7;margin-left:.45em}
 html:not(.app) .solo-app{display:none!important}
 html.app .solo-app{display:block} html.app .solo-web{display:none!important}
 #prep{border:1px solid var(--borde);border-radius:8px;padding:1rem;margin-bottom:1.6rem}
-#biblio{margin-bottom:1.6rem} #biblio select{margin-top:.6rem}
+#biblio,#sModo{margin-bottom:1.6rem} #biblio select,#sModo select{margin-top:.6rem}
+html.app[data-modo=oido] .modo-leer,html.app:not([data-modo=oido]) .modo-oir,html.app:not([data-modo=franja]) .modo-franja,html.app:not([data-modo=completa]) .modo-completa{display:none!important}
 #prep ul{list-style:none;margin:.6rem 0 0;padding:0}
 #prep li{display:flex;gap:.8rem;align-items:center;justify-content:space-between;padding:.55rem 0;border-top:1px solid #1c232d}
 #prep li>div{min-width:0} #prep b{display:block;font-weight:600} #prep li.ok b{color:#86b8a0} #prep li.no b{color:var(--ambar)}
@@ -147,6 +148,11 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
 <main>
   <div class="guion">
     <section id="prep" class="solo-app"></section>
+    <section class="solo-app" id="sModo">
+      <h2><label for="modo">¿Cómo quieres el guion?</label></h2>
+      <select id="modo" data-cfg="modo"><option value="completa">Leerlo en este celular mientras otro filma</option><option value="franja">Leerlo aquí mismo, junto a la cámara frontal</option><option value="oido">Escucharlo por el auricular</option></select>
+      <p class="ayuda" id="ayModo"></p>
+    </section>
     <section id="biblio">
       <h2><label for="selGuion">Mis guiones</label></h2>
       <select id="selGuion"></select>
@@ -170,7 +176,19 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
   </div>
 
   <aside class="ajustes" aria-label="Ajustes">
-    <section>
+    <section class="solo-app modo-leer">
+      <h2>Lectura en pantalla</h2>
+      <div class="campo"><label for="avance">Cómo avanza el texto</label><select id="avance" data-cfg="avance"><option value="voz">Sigue mi voz</option><option value="auto">A velocidad fija</option></select></div>
+      <div class="campo"><label for="ppm">Velocidad fija <output data-de="ppm"></output></label><input type="range" id="ppm" data-cfg="ppm" min="60" max="220" step="5"><p class="ayuda">También se usa si otra app se queda con el micrófono.</p></div>
+      <div class="campo modo-franja"><label for="letra">Tamaño de letra <output data-de="letra"></output></label><input type="range" id="letra" data-cfg="letra" min="18" max="44" step="1"></div>
+      <div class="campo modo-completa"><label for="letraGrande">Tamaño de letra <output data-de="letraGrande"></output></label><input type="range" id="letraGrande" data-cfg="letraGrande" min="28" max="90" step="2"></div>
+      <div class="campo modo-franja"><label for="ancho">Ancho de la franja <output data-de="ancho"></output></label><input type="range" id="ancho" data-cfg="ancho" min="45" max="100" step="1"></div>
+      <div class="campo modo-franja"><label for="renglones">Renglones a la vista <output data-de="renglones"></output></label><input type="range" id="renglones" data-cfg="renglones" min="2" max="8" step="1"></div>
+      <div class="campo modo-franja"><label for="fondo">Fondo oscuro <output data-de="fondo"></output></label><input type="range" id="fondo" data-cfg="fondo" min="30" max="100" step="5"></div>
+      <label class="check"><input type="checkbox" data-cfg="ideas"><span>Mostrar solo las palabras clave de cada frase</span></label>
+      <label class="check modo-completa"><input type="checkbox" data-cfg="espejo"><span>Texto espejado, para un teleprompter de vidrio</span></label>
+    </section>
+    <section class="modo-oir">
       <h2>Voz</h2>
       <div class="campo solo-web"><label for="motor">Motor</label>
         <select id="motor" data-cfg="motor" aria-label="Motor"><option value="sistema">Voz del sistema (más natural)</option><option value="local">Voz local integrada (robótica, sin internet)</option></select></div>
@@ -183,7 +201,7 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
       <div class="botones"><button id="bProbarVoz">Probar voz</button><button id="bInstalarVoz" class="solo-app">Voces de Android</button></div>
     </section>
 
-    <section>
+    <section class="modo-oir">
       <h2>Ritmo</h2>
       <div class="campo"><label for="pausa">Pausa entre frases <output data-de="pausa"></output></label><input type="range" id="pausa" data-cfg="pausa" min="0.5" max="10" step="0.1"></div>
       <label class="check solo-app" style="display:flex"><input type="checkbox" data-cfg="avanzar"><span>Seguir apenas termino de decir la frase, sin esperar toda la pausa</span></label>
@@ -195,7 +213,7 @@ html.app .solo-app{display:block} html.app .solo-web{display:none!important}
       <label class="check"><input type="checkbox" data-cfg="cuenta"><span>Cuenta regresiva 3, 2, 1 al empezar</span></label>
     </section>
 
-    <section>
+    <section class="modo-oir">
       <h2>Auricular Bluetooth</h2>
       <label class="check"><input type="checkbox" data-cfg="despierto"><span>Mantener el auricular despierto con un ruido casi inaudible</span></label>
       <div class="campo"><label for="previo">Tono suave antes de cada frase <output data-de="previo"></output></label><input type="range" id="previo" data-cfg="previo" min="0" max="1.5" step="0.1"></div>
@@ -277,10 +295,10 @@ const CLAVE = "apuntador-oido.v1";
 const PREDET = {
   maxPalabras: 8, motor: "sistema", vozURI: "", vozLocal: "es-la|", rate: 1, pitch: 1, volume: 1,
   pausa: vozDeFabrica ? 5 : 3, adaptar: false, cuenta: true, despierto: true, previo: 0.2,
-  vozCmd: vozDeFabrica, antieco: esAndroid ? "ignorar" : "suspender", brillo: 1, ocultar: false, pausaRepetir: 1, avanzar: true, alTerminar: 1.5, v: 1
+  vozCmd: vozDeFabrica, antieco: esAndroid ? "ignorar" : "suspender", brillo: 1, ocultar: false, pausaRepetir: 1, avanzar: true, alTerminar: 1.5, modo: "completa", avance: "voz", ppm: 130, letra: 28, letraGrande: 48, ancho: 78, renglones: 4, fondo: 80, ideas: false, espejo: false, v: 1
 };
-const RANGOS = { maxPalabras: [6, 20], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], alTerminar: [.8, 4], brillo: [.25, 1] };
-const OPCIONES = { motor: ["sistema", "local"], antieco: ["suspender", "ignorar"], vozLocal: ["es-la|", "es-la|f2", "es|", "es|f2"] };
+const RANGOS = { maxPalabras: [6, 20], rate: [.6, 1.8], pitch: [.5, 1.5], volume: [.05, 1], pausa: [.5, 10], previo: [0, 1.5], pausaRepetir: [.3, 6], alTerminar: [.8, 4], ppm: [60, 220], letra: [18, 44], letraGrande: [28, 90], ancho: [45, 100], renglones: [2, 8], fondo: [30, 100], brillo: [.25, 1] };
+const OPCIONES = { modo: ["franja", "completa", "oido"], avance: ["voz", "auto"], motor: ["sistema", "local"], antieco: ["suspender", "ignorar"], vozLocal: ["es-la|", "es-la|f2", "es|", "es|f2"] };
 if (esApp) Object.assign(PREDET, { maxPalabras: 12, adaptar: true, cuenta: false, v: 2 });
 let cfg = { ...PREDET };
 let guion = "";
@@ -928,8 +946,10 @@ function pintarCamara() {
   $("camara").style.setProperty("--brillo", cfg.brillo);
   pintarMic();
 }
-const FORMATO = { maxPalabras: v => "unas " + v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", alTerminar: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
+const FORMATO = { maxPalabras: v => "unas " + v, rate: v => v.toFixed(2).replace(".", ",") + "×", pitch: v => v.toFixed(2).replace(".", ","), volume: v => Math.round(v * 100) + " %", brillo: v => Math.round(v * 100) + " %", pausa: v => v.toFixed(1).replace(".", ",") + " s", ppm: v => v + " palabras/min", letra: v => v, letraGrande: v => v, ancho: v => v + " %", renglones: v => v, fondo: v => v + " %", alTerminar: v => v.toFixed(1).replace(".", ",") + " s", pausaRepetir: v => v.toFixed(1).replace(".", ",") + " s", previo: v => v ? v.toFixed(1).replace(".", ",") + " s" : "Sin tono" };
+const AY_MODO = { completa: "Ideal para filmar con la cámara trasera, que da más calidad: este celular va pegado a la lente del que filma.", franja: "Una franja con el texto encima de tu cámara, pegada a la lente. No sale en el video.", oido: "Te dicta frase por frase y tú repites." };
 function pintarAjustes() {
+  document.documentElement.dataset.modo = cfg.modo; $("ayModo").textContent = AY_MODO[cfg.modo];
   for (const e of document.querySelectorAll("[data-cfg]")) { const v = cfg[e.dataset.cfg]; if (e.type === "checkbox") e.checked = v; else e.value = v; }
   for (const o of document.querySelectorAll("[data-de]")) o.textContent = FORMATO[o.dataset.de](cfg[o.dataset.de]);
   $("cVozS").hidden = cfg.motor === "local";
@@ -942,22 +962,31 @@ function pintarAjustes() {
 }
 /* Punterox: esta pantalla prepara; el servicio nativo dicta y escucha */
 let nativo = { activo: false };
+/* Tres a cinco palabras que recuerdan la idea: nombres, números y las más largas, en su orden */
+function palabrasClave(t) {
+  const VACIAS = /^(tambi[eé]n|entonces|porque|cuando|mientras|aunque|despu[eé]s|antes|siempre|nunca|quiero|vamos|tiene|tienen|hacer|puede|pueden|estamos|estaba|hasta|desde|durante|sobre|entre|cada|todos?|todas?|mucho|muchas?|algo|nada|m[aá]s|menos|sabías|esto|esta|este|eso|esa)$/i;
+  const ps = t.replace(/(\d) %/g, "$1%").replace(/\$ (?=\d)/g, "$$").split(/\s+/).map((w, i) => { const s = w.replace(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu, ""), l = s.replace(/[^\p{L}]/gu, ""); return { s, i, v: !s || COLGANTE.test(l) || VACIAS.test(l) ? 0 : /\d/.test(s) ? 12 : (/^\p{Lu}/u.test(s) && i ? 10 : 0) + Math.min(l.length, 9) }; });
+  const mejor = ps.filter(p => p.v > 3).sort((a, b) => b.v - a.v).slice(0, 5).sort((a, b) => a.i - b.i).map(p => p.s);
+  return mejor.length ? mejor.join("  ") : t;
+}
 function activarPunterox() {
   leerNativo();
   if (nativo.activo) return Nativo.apagar();
   if (tTexto) { clearTimeout(tTexto); tTexto = 0; dividir(true); } // lo recién escrito también cuenta
   if (!lineas.length) return toast("Pega un guion antes de empezar.");
-  const falta = !nativo.mic ? "el micrófono" : !nativo.accesible ? (nativo.completo ? "el servicio de accesibilidad" : "mostrar sobre otras apps") : !nativo.voces ? "la voz en español" : "";
+  const falta = !nativo.mic ? "el micrófono" : !nativo.accesible ? (nativo.completo ? "el servicio de accesibilidad" : "mostrar sobre otras apps") : cfg.modo === "oido" && !nativo.voces ? "la voz en español" : "";
   if (falta) { $("prep").scrollIntoView({ block: "start" }); toast(`Falta activar ${falta}.`); return; }
   const v = vozActual(); guardarYa(); clearTimeout(tPreparar); preparado = "";
-  Nativo.armar(JSON.stringify({ lineas: lineas.map((l, i) => ({ ...l, voz: textoVoz(lineas, i) })), currentIndex, cfg: { ...cfg, vozURI: v ? v.voiceURI : "" } }));
+  Nativo.armar(JSON.stringify({ lineas: lineas.map((l, i) => ({ ...l, voz: textoVoz(lineas, i), ideas: palabrasClave(l.text) })), currentIndex, cfg: { ...cfg, vozURI: v ? v.voiceURI : "" } }));
+  if (cfg.modo === "completa") return;
+  if (cfg.modo === "franja") return toast("El texto ya está arriba. Abre tu cámara frontal, empieza a grabar y lee.", "Abrir cámara", () => Nativo.abrirCamara(), 15000);
   toast(nativo.completo ? "Punterox está activo. Abre tu cámara, empieza a grabar y di «Punterox, comenzar»." : "Punterox está activo. Abre tu cámara, empieza a grabar y toca «Comenzar» en la burbuja o di «Punterox, comenzar».", "Abrir cámara", () => Nativo.abrirCamara(), 15000);
 }
 function leerNativo() {
   nativo = JSON.parse(Nativo.estado()); const p = nativo.progreso;
   if (p.retakes.length === lineas.length && (nativo.activo || leerNativo.activo)) {
     lineas.forEach((l, i) => { l.retakesForCurrentLine = p.retakes[i]; l.done = p.done[i]; }); currentIndex = p.currentIndex;
-    fase = { DICTANDO: "dictando", TURNO: "turno", REGRABAR: "regrabar" }[p.fase] || "detenido";
+    fase = { DICTANDO: "dictando", TURNO: "turno", REGRABAR: "regrabar", LEYENDO: "turno" }[p.fase] || "detenido";
     pintarLista(); pintarTira(); guardar();
   }
   leerNativo.activo = nativo.activo;
@@ -977,19 +1006,19 @@ function pintarPreparacion() {
   } else {
     const filas = [
       [nativo.mic, "Micrófono", "Para oír tus órdenes.", "Permitir", () => Nativo.pedirMic()],
-      [nativo.accesible, nativo.completo ? "Servicio de accesibilidad" : "Mostrar sobre otras apps", nativo.completo ? "Para oírte mientras la cámara graba y mostrar la burbuja. No lee tu pantalla." : "Para la burbuja encima de la cámara.", "Activar", () => Nativo.ajustesAccesibilidad()],
-      [nativo.voces > 0, "Voz en español", "La voz de Android que te dicta.", "Instalar", () => Nativo.ajustesVoz()]
+      [nativo.accesible, nativo.completo ? "Servicio de accesibilidad" : "Mostrar sobre otras apps", nativo.completo ? "Para oírte mientras la cámara graba y mostrar el texto encima. No lee tu pantalla." : "Para mostrar el texto y los botones.", "Activar", () => Nativo.ajustesAccesibilidad()],
+      ...(cfg.modo === "oido" ? [[nativo.voces > 0, "Voz en español", "La voz de Android que te dicta.", "Instalar", () => Nativo.ajustesVoz()]] : [])
     ], faltan = filas.filter(f => !f[0]);
-    p.append(elem("h2", { textContent: faltan.length ? "Prepara Punterox" : "Listo para dictar" }));
+    p.append(elem("h2", { textContent: faltan.length ? "Prepara Punterox" : cfg.modo === "oido" ? "Listo para dictar" : "Listo para leer" }));
     if (faltan.length) {
       const ul = elem("ul");
       for (const [ok, t, d, b, f] of filas) { const li = elem("li", { className: ok ? "ok" : "no" }, elem("div", {}, elem("b", { textContent: ok ? t + ": listo" : t }), elem("small", { textContent: d }))); if (!ok) li.append(boton(b, f)); ul.append(li); }
       p.append(ul);
       if (nativo.completo && nativo.mic && !nativo.accesible && nativo.android >= 33) p.append(elem("p", { className: "ayuda", textContent: "¿Android dice «ajuste restringido»? Abre la ficha de la app, toca los tres puntos de arriba y elige «Permitir ajustes restringidos». Después vuelve a tocar Activar." }), elem("div", { className: "botones" }, boton("Ficha de la app", () => Nativo.fichaApp())));
     } else {
-      p.append(elem("ol", {}, ...(nativo.completo ? ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Di «Punterox, comenzar».", "Si te equivocas, di «va de nuevo»."] : ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Toca «Comenzar» en la burbuja. Si filmas con otro celular, también puedes decir «Punterox, comenzar».", "Si te equivocas, di o toca «Va de nuevo»."]).map(t => elem("li", { textContent: t }))));
-      if (textoVozAr()) p.append(elem("p", { className: "ayuda", textContent: textoVozAr() }));
-      if (!nativo.auricular) p.append(elem("p", { className: "ayuda aviso", textContent: "No hay auricular conectado: el dictado saldría por el parlante y quedaría en el video." }));
+      p.append(elem("ol", {}, ...(cfg.modo === "completa" ? ["Pon este celular pegado a la lente del que filma, con el borde de arriba hacia ella.", "Empieza a grabar con el otro celular.", "Aquí toca «Activar Punterox» y lee: el texto sigue tu voz.", "Si te equivocas, di «va de nuevo» y vuelve al inicio de la frase."] : cfg.modo === "franja" ? ["Toca «Activar Punterox»: aparece el texto junto a la lente.", "Abre tu cámara frontal y empieza a grabar.", "Lee: el texto sigue tu voz.", "Si te equivocas, di «va de nuevo» y vuelve al inicio de la frase."] : nativo.completo ? ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Di «Punterox, comenzar».", "Si te equivocas, di «va de nuevo»."] : ["Toca «Activar Punterox».", "Abre tu cámara y empieza a grabar.", "Toca «Comenzar» en la burbuja. Si filmas con otro celular, también puedes decir «Punterox, comenzar».", "Si te equivocas, di o toca «Va de nuevo»."]).map(t => elem("li", { textContent: t }))));
+      if (cfg.modo === "oido" && textoVozAr()) p.append(elem("p", { className: "ayuda", textContent: textoVozAr() }));
+      if (cfg.modo === "oido" && !nativo.auricular) p.append(elem("p", { className: "ayuda aviso", textContent: "No hay auricular conectado: el dictado saldría por el parlante y quedaría en el video." }));
     }
   }
   pintarResumen();
@@ -1041,7 +1070,7 @@ $("bBorrarGuion").onclick = () => {
 const VOZ_AR = "punterox-ar"; let tPreparar = 0, preparado = "[]";
 function prepararVoz() {
   if (!esApp || nativo.activo) return;
-  const v = vozActual(), t = v && v.voiceURI === VOZ_AR ? JSON.stringify(lineas.map((l, i) => textoVoz(lineas, i))) : "[]";
+  const v = vozActual(), t = cfg.modo === "oido" && v && v.voiceURI === VOZ_AR ? JSON.stringify(lineas.map((l, i) => textoVoz(lineas, i))) : "[]";
   if (t === preparado) return;
   clearTimeout(tPreparar); tPreparar = setTimeout(() => { preparado = t; Nativo.preparar(t); }, 1200);
 }
@@ -1079,7 +1108,7 @@ for (const e of document.querySelectorAll("[data-cfg]")) e.addEventListener("inp
   const k = e.dataset.cfg; cfg[k] = e.type === "checkbox" ? e.checked : e.type === "range" ? +e.value : e.value;
   if (k === "vozCmd" && cfg.vozCmd && cfg.pausa < 5) { cfg.pausa = 5; toast("Pausa subida a 5 s para que haya tiempo de oír «va de nuevo»."); }
   if (k === "motor" || k === "rate" || k === "vozLocal") calibre = 1;
-  pintarAjustes(); pintarResumen(); guardar(); if (k === "maxPalabras") dividir(true);
+  pintarAjustes(); pintarResumen(); guardar(); if (k === "maxPalabras") dividir(true); if (k === "modo" && esApp) pintarPreparacion();
 });
 for (const b of document.querySelectorAll("[data-pausa]")) b.onclick = () => { cfg.pausa = +b.dataset.pausa; pintarAjustes(); pintarResumen(); guardar(); };
 $("voz").onchange = e => { cfg.vozURI = e.target.value; calibre = 1; guardarYa(); if (esApp) pintarPreparacion(); };

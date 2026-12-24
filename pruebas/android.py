@@ -15,6 +15,7 @@ def pcm(t):
     a = resample_poly(a, 48000, v.config.sample_rate); a = a / abs(a).max() * 9000
     return base64.b64encode(np.concatenate([a, np.random.randn(48000) * 20]).astype("<i2").tobytes()).decode()
 MAL, BIEN, INI = pcm("Sabías que casi nadie termina, uy, va de nuevo."), pcm("Sabías que casi nadie termina de ver tus Reels"), pcm("Punterox, comenzar.")
+L1, L2M, L2, L3 = pcm("Sabías que casi nadie termina de ver tus videos."), pcm("La inflación del mes fue del, uy, va de nuevo."), pcm("La inflación del mes fue del dos coma cuatro por ciento según el informe oficial."), pcm("Hoy te muestro cómo grabo todo de corrido y sin olvidarme nada.")
 # los archivos finales, tal como los va a instalar el usuario: solos, junto a la versión vieja y encima de sí mismos
 for a, q in (("PunteroxCompleto", "ar.punterox.voz"), ("PunteroxSimple", "ar.punterox.simple")):
     for i in (1, 2): x = adb("install", "-r", f"salida/{a}.apk"); ok(f"se instala {a} ({i})", "Success" in x, x)
@@ -45,7 +46,7 @@ def espera(e, s=30):
         time.sleep(.15)
     return False
 P = "JSON.parse(Nativo.estado())"
-def est(): p = json.loads(js("Nativo.estado()")); q = p["progreso"]; return f"{q['fase']} i={q['currentIndex']} regrab={q['retakes']} sordo={q['silenciado']} oido={q['oido']!r} aviso={q['aviso']!r}"
+def est(): p = json.loads(js("Nativo.estado()")); q = p["progreso"]; return f"{q['fase']} i={q['currentIndex']} regrab={q['retakes']} sordo={q['silenciado']} oido={q['oido']!r} aviso={q['aviso']!r} pos={q.get('pos')} cartel={q.get('cartel')}"
 def fase(f, s=30): return espera(f"{P}.progreso.fase=='{f}'", s)
 def tocar(texto):
     adb("shell", "uiautomator", "dump", "/sdcard/u.xml"); x = adb("shell", "cat", "/sdcard/u.xml")
@@ -63,7 +64,7 @@ try:
     adb("shell", "am", "force-stop", "com.android.camera2"); adb("shell", "am", "start", "-n", ACT); time.sleep(4)
     adb("shell", "settings", "put", "secure", "enabled_accessibility_services", PKG + "/ar.apuntador.oido.Punterox"); adb("shell", "settings", "put", "secure", "accessibility_enabled", "1"); time.sleep(4)
     ok("servicio de accesibilidad activo", js(P + ".accesible") is True, est()); ok("modelo listo", espera(P + ".modelo", 60)); time.sleep(1); foto("2-listo")
-    js('Nativo.inyectar(btoa("\\0\\0"));activarPunterox()'); ok("queda esperando la orden", fase("ESPERANDO", 15), est()); time.sleep(3); foto("3-activo")
+    js("cfg.modo='oido';guardarYa();pintarTodo()"); js('Nativo.inyectar(btoa("\\0\\0"));activarPunterox()'); ok("queda esperando la orden", fase("ESPERANDO", 15), est()); time.sleep(3); foto("3-activo")
     # la cámara del sistema, grabando de verdad
     antes = adb("shell", "ls", "/sdcard/DCIM/Camera"); js("Nativo.abrirCamara()"); time.sleep(10); foto("4-camara"); print("arriba:", [l.strip() for l in adb("shell", "dumpsys", "activity", "activities").splitlines() if "topResumedActivity" in l][:1])
     adb("shell", "input", "tap", "270", "1071")
@@ -83,6 +84,27 @@ try:
     for f in vs: adb("pull", f, "capturas/" + os.path.basename(f))
     adb("shell", "am", "start", "-n", ACT); time.sleep(3); ok("el editor muestra los contadores", js("lineas[0].retakesForCurrentLine") == 1); foto("8-vuelta")
     js("Nativo.apagar()"); time.sleep(1); ok("se apaga", js(P + ".activo") is False)
+    # ---- modo pantalla: franja sobre la cámara, que sigue la lectura
+    adb("shell", "cmd overlay enable com.android.internal.display.cutout.emulation.hole"); time.sleep(4)
+    G = "Sabías que casi nadie termina de ver tus videos. La inflación del mes fue del 2,4 por ciento según el informe oficial. Hoy te muestro cómo grabo todo de corrido y sin olvidarme nada."
+    js(f"cfg.modo='franja';guion={json.dumps(G)};lineas=segmentar(guion,12);currentIndex=0;guardarYa();pintarTodo()"); print("frases:", js("JSON.stringify(lineas.map(l=>l.text))"))
+    js("activarPunterox()"); ok("pantalla: arranca leyendo, sin esperar orden", fase("LEYENDO", 15), est()); time.sleep(2)
+    js("Nativo.abrirCamara()"); time.sleep(8); adb("shell", "input", "tap", "270", "1071"); time.sleep(5); foto("20-franja"); po = P + ".progreso.pos"; ix = P + ".progreso.currentIndex"
+    ok("pantalla: oye con la cámara grabando", js(P + ".progreso.silenciado") is False, est()); time.sleep(2); ok("pantalla: quieto si no se habla", js(po) == 0, est())
+    js(f'Nativo.inyectar("{L1}")'); ok("pantalla: avanza con la voz a la frase 2", espera(ix + "==1", 20), est()); foto("21-franja-avance"); time.sleep(3); ok("pantalla: no se adelanta", js(po) == 9, est())
+    js(f'Nativo.inyectar("{L2M}")'); ok("pantalla: «va de nuevo» vuelve al inicio de la frase", espera(P + ".progreso.retakes[1]==1", 20) and js(po) == 9, est()); foto("22-franja-de-nuevo"); time.sleep(3); ok("pantalla: una sola vez", js(P + ".progreso.retakes[1]") == 1 and js(po) == 9, est())
+    js(f'Nativo.inyectar("{L2}")'); ok("pantalla: sigue aunque haya un número", espera(ix + "==2", 25), est()); time.sleep(3)
+    js(f'Nativo.inyectar("{L2}")'); ok("pantalla: releer vuelve atrás", espera(ix + "==1", 15), est()); espera(ix + "==2", 20); time.sleep(3)
+    ok("pantalla: no suena nada", "state:started" not in "\n".join(l for l in adb("shell", "dumpsys", "audio").splitlines() if "AudioPlaybackConfiguration" in l and f"/{adb('shell','pidof',PKG)}" in l))
+    js(f'Nativo.inyectar("{L3}")'); ok("pantalla: llega al final", fase("TERMINADO", 25), est()); foto("23-franja-fin"); adb("shell", "input", "tap", "270", "1071"); time.sleep(3)
+    ok("pantalla: va de nuevo desde el final", js("Nativo.orden('nuevo'),1") == 1 and fase('LEYENDO', 5), est())
+    adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); adb("shell", "settings", "put", "system", "user_rotation", "1"); time.sleep(4); foto("24-franja-horizontal"); print("horizontal", est())
+    adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(3); js("Nativo.apagar()"); time.sleep(1); ok("pantalla: se apaga", js(P + ".progreso.cartel") == "", est())
+    # pantalla completa, a velocidad fija y con ideas clave
+    adb("shell", "am", "start", "-n", ACT); time.sleep(3); js("cfg.modo='completa';currentIndex=0;lineas.forEach(l=>{l.done=false;l.retakesForCurrentLine=0});guardarYa();pintarTodo()"); foto("25-inicio-completa"); js("activarPunterox()"); fase("LEYENDO", 15); time.sleep(2); foto("26-completa")
+    js(f'Nativo.inyectar("{L1}")'); ok("completa: avanza con la voz", espera(ix + "==1", 20), est()); time.sleep(1); foto("27-completa-avance"); adb("shell", "input", "tap", "270", "300"); time.sleep(1); ok("completa: tocar pasa de frase", js(ix) == 2, est()); js("Nativo.apagar()"); time.sleep(1)
+    js("cfg.avance='auto';cfg.ideas=true;cfg.ppm=200;currentIndex=0;guardarYa();pintarTodo();activarPunterox()"); fase("LEYENDO", 15); time.sleep(1); foto("28-completa-ideas"); ok("completa: a velocidad fija llega al final sola", fase("TERMINADO", 40), est()); js("Nativo.apagar()"); time.sleep(1)
+    js("cfg.avance='voz';cfg.ideas=false;cfg.modo='oido';guion='Sabías que casi nadie termina de ver tus Reels? Hoy te cuento cómo lo resolví yo solo, con mi celular y sin equipo.';lineas=segmentar(guion,12);currentIndex=0;guardarYa();pintarTodo()")
     # voz argentina incluida, y avance apenas termina de hablar
     ok("la voz argentina no es la predeterminada", js("vozActual().voiceURI") != "punterox-ar"); js("cfg.vozURI='punterox-ar';cfg.pausa=10;currentIndex=0;lineas.forEach(l=>{l.done=false;l.retakesForCurrentLine=0});guardarYa()"); t = time.time()
     ok("prepara todas las frases", espera(f"(a=>a.error||a.total>0&&a.listas===a.total)({P}.vozAr)===true", 300), js(f"JSON.stringify({P}.vozAr)") + f" en {time.time()-t:.0f}s"); foto("11-voz-argentina")
@@ -103,7 +125,8 @@ try:
     ok("los guiones anteriores siguen guardados", js("biblio.lista.length") >= 2, js("biblio.lista.map(tituloDe).join(' | ')")); foto("12-compartido")
     # versión simple: burbuja sin accesibilidad
     adb("shell", "am", "force-stop", PKG); PKG = S; adb("shell", "am", "start", "-W", "-n", S + "/ar.apuntador.oido.MainActivity"); time.sleep(8); ws = conectar()
-    ok("simple: lista", espera(P + ".modelo&&" + P + ".accesible", 60), est()); foto("9-simple"); js('Nativo.inyectar(btoa("\\0\\0"));activarPunterox()'); ok("simple: espera", fase("ESPERANDO", 15), est())
+    ok("simple: lista", espera(P + ".modelo&&" + P + ".accesible", 60), est()); foto("9-simple")
+    js("cfg.modo='completa';guardarYa();pintarTodo();activarPunterox()"); ok("simple: guion a pantalla completa", fase("LEYENDO", 15) and "ancho" in est(), est()); time.sleep(2); foto("29-simple-completa"); js("Nativo.apagar();cfg.modo='oido';guardarYa();pintarTodo()"); time.sleep(1); js('Nativo.inyectar(btoa("\\0\\0"));activarPunterox()'); ok("simple: espera", fase("ESPERANDO", 15), est())
     js("Nativo.abrirCamara()"); time.sleep(10)
     for t in ("Wait", "NEXT", "Wait", "NEXT"): tocar(t) and time.sleep(3)
     adb("shell", "input", "tap", "270", "1071"); time.sleep(6); foto("10-simple-camara"); print("simple, con la cámara grabando:", est())
